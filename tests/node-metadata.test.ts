@@ -47,6 +47,11 @@ describe('node basics', () => {
 		const cred = new AyrshareApi();
 		expect(cred.test.request.url).toBe('/user');
 		expect(cred.test.request.baseURL).toBe('https://api.ayrshare.com/api');
+		const headers = cred.authenticate.properties.headers!;
+		expect(headers.Authorization).toBe('=Bearer {{$credentials.apiKey}}');
+		expect(headers['Profile-Key']).toBe('={{$credentials.profileKey || undefined}}');
+		expect(headers['X-Twitter-OAuth1-Api-Key']).toBe('={{$credentials.xApiKey || undefined}}');
+		expect(headers['X-Twitter-OAuth1-Api-Secret']).toBe('={{$credentials.xApiSecret || undefined}}');
 	});
 });
 

@@ -21,11 +21,38 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 ### Post
 
 - **Create**: publish a post immediately or schedule it, to one or more social networks, with optional media attachments.
-- **Get**: fetch the details and status of a post by its Ayrshare post ID.
 - **Delete**: delete a post by its Ayrshare post ID.
+- **Get**: fetch the details and status of a post by its Ayrshare post ID.
 - **Retry**: retry publishing a post whose status is `error`.
 
-More resources (History, Analytics, Comments, Profiles, Media) are planned. See [Version history](#version-history).
+### History
+
+- **Get**: fetch the history record of a single post by its Ayrshare post ID.
+- **Get by Platform**: fetch posts published on a specific platform, including posts sent outside of Ayrshare.
+- **Get Many**: fetch the posting history of the profile, with optional limit and last-days filters.
+
+### Analytics
+
+- **Get Post Analytics**: likes, comments, impressions, and other metrics for a post by its Ayrshare post ID.
+- **Get Social Analytics**: account-level analytics (followers, impressions, reach) for the linked social networks.
+
+### Comment
+
+- **Create**: add a comment to a published post.
+- **Delete**: delete all comments sent via Ayrshare on a post (by post ID), or a single comment (by comment ID).
+- **Get Many**: fetch the comments on a post by its Ayrshare post ID.
+- **Reply**: reply to an existing comment by its comment ID.
+
+### Media
+
+- **Get Many**: list the media files in the profile's media gallery.
+- **Verify URL**: check that a media URL exists and is publicly accessible before using it in a post.
+
+### Profile
+
+- **Create**: create a new User Profile under the primary account (Business plan).
+- **Generate JWT URL**: generate a single sign-on URL a client opens to link their social accounts (Business plan).
+- **Get Many**: list the User Profiles under the primary account (Business plan).
 
 ## Credentials
 
@@ -37,6 +64,8 @@ You need an Ayrshare account and API key.
 4. In n8n, create an **Ayrshare API** credential and paste the API key.
 
 **Acting on behalf of a client (Business plan):** set the optional **Profile Key** field in the credential to a User Profile's Profile-Key. All operations then target that profile. Leave it empty to act on the primary profile.
+
+**Posting to X/Twitter:** since March 31, 2026, X operations require your own X Developer App credentials. Set the optional **X/Twitter Consumer Key** and **X/Twitter Consumer Secret** fields in the credential; they are sent as the `X-Twitter-OAuth1-Api-Key` and `X-Twitter-OAuth1-Api-Secret` headers. See the [X/Twitter BYO keys guide](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys). Leave both empty if you don't target X.
 
 ## Compatibility
 
@@ -56,4 +85,4 @@ For AI-agent workflows (drafting, validating, and publishing with an LLM in the 
 
 ## Version history
 
-- **0.1.0**: initial release. Post resource: Create, Get, Delete, Retry.
+- **0.1.0**: initial release. Resources: Post (Create, Delete, Get, Retry), History (Get, Get by Platform, Get Many), Analytics (Get Post Analytics, Get Social Analytics), Comment (Create, Delete, Get Many, Reply), Media (Get Many, Verify URL), Profile (Create, Generate JWT URL, Get Many). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret.
