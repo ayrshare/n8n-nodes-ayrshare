@@ -38,6 +38,24 @@ export class AyrshareApi implements ICredentialType {
 			description:
 				'Optional. Profile Key of a User Profile (Business plan). When set, all calls act on behalf of that profile. Leave empty to act on the primary profile.',
 		},
+		{
+			displayName: 'X/Twitter Consumer Key',
+			name: 'xApiKey',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description:
+				'Optional. Your X Developer App API Key (Consumer Key). Required for X/Twitter operations since 2026-03-31. Sent as the "X-Twitter-OAuth1-Api-Key" header.',
+		},
+		{
+			displayName: 'X/Twitter Consumer Secret',
+			name: 'xApiSecret',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description:
+				'Optional. Your X Developer App API Key Secret (Consumer Secret). Sent as the "X-Twitter-OAuth1-Api-Secret" header.',
+		},
 	];
 
 	authenticate: IAuthenticateGeneric = {
@@ -46,6 +64,8 @@ export class AyrshareApi implements ICredentialType {
 			headers: {
 				Authorization: '=Bearer {{$credentials.apiKey}}',
 				'Profile-Key': '={{$credentials.profileKey || undefined}}',
+				'X-Twitter-OAuth1-Api-Key': '={{$credentials.xApiKey || undefined}}',
+				'X-Twitter-OAuth1-Api-Secret': '={{$credentials.xApiSecret || undefined}}',
 			},
 		},
 	};

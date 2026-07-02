@@ -110,3 +110,12 @@ describe('profiles resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('profiles')));
 });
+
+describe('credential X BYO support', () => {
+	it('exposes optional X consumer key/secret fields', () => {
+		const cred = new AyrshareApi();
+		const names = cred.properties.map((p) => p.name);
+		expect(names).toContain('xApiKey');
+		expect(names).toContain('xApiSecret');
+	});
+});
