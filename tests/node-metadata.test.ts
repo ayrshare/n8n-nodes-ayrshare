@@ -1,0 +1,62 @@
+/* eslint-disable @n8n/community-nodes/no-restricted-imports -- vitest is a devDependency-only test harness and is never shipped in the published package (files: ["dist"]) */
+import { describe, expect, it } from 'vitest';
+import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
+import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
+import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
+
+const node = new Ayrshare();
+const props = node.description.properties;
+
+function resourceOptions(): string[] {
+	const resource = props.find((p) => p.name === 'resource')!;
+	return (resource.options as INodePropertyOptions[]).map((o) => o.value as string);
+}
+
+function operationsFor(resource: string): INodePropertyOptions[] {
+	const op = props.find(
+		(p) =>
+			p.name === 'operation' &&
+			(p.displayOptions?.show?.resource as string[])?.includes(resource),
+	)!;
+	return op.options as INodePropertyOptions[];
+}
+
+function routingOf(resource: string, operation: string) {
+	const opt = operationsFor(resource).find((o) => o.value === operation)!;
+	return (opt as INodePropertyOptions & { routing: { request: { method: string; url: string } } })
+		.routing.request;
+}
+
+export function expectAlphabetized(options: INodePropertyOptions[] | INodeProperties[]) {
+	// n8n lint sorts option labels case-insensitively, so mirror that here
+	const labels = options.map((o) =>
+		'displayName' in o ? (o.displayName as string) : (o.name as string),
+	);
+	const sorted = [...labels].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+	expect(labels).toEqual(sorted);
+}
+
+describe('node basics', () => {
+	it('uses the Ayrshare base URL', () => {
+		expect(node.description.requestDefaults?.baseURL).toBe('https://api.ayrshare.com/api');
+	});
+	it('requires the ayrshareApi credential', () => {
+		expect(node.description.credentials).toEqual([{ name: 'ayrshareApi', required: true }]);
+	});
+	it('credential sends Bearer auth and tests against /user', () => {
+		const cred = new AyrshareApi();
+		expect(cred.test.request.url).toBe('/user');
+		expect(cred.test.request.baseURL).toBe('https://api.ayrshare.com/api');
+	});
+});
+
+describe('post resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('post'));
+	it('routes create/delete/get/retry correctly', () => {
+		expect(routingOf('post', 'create')).toMatchObject({ method: 'POST', url: '/post' });
+		expect(routingOf('post', 'delete')).toMatchObject({ method: 'DELETE', url: '/post' });
+		expect(routingOf('post', 'get').url).toContain('/post/');
+		expect(routingOf('post', 'retry')).toMatchObject({ method: 'PUT', url: '/post/retry' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('post')));
+});

@@ -25,6 +25,7 @@
     "url": "https://github.com/ayrshare/n8n-nodes-ayrshare.git"
   },
   "scripts": {
+    "test": "vitest run",
     "build": "n8n-node build",
     "build:watch": "tsc --watch",
     "dev": "n8n-node dev",
@@ -51,7 +52,8 @@
     "eslint": "9.32.0",
     "prettier": "3.6.2",
     "release-it": "^19.0.4",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "vitest": "^4.1.9"
   },
   "peerDependencies": {
     "n8n-workflow": "*"
