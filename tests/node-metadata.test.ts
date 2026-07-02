@@ -217,3 +217,21 @@ describe('link resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('link')));
 });
+
+describe('media resource extensions', () => {
+	it('routes metadata, upload URL, upload, resize correctly', () => {
+		expect(routingOf('media', 'getMetadata')).toMatchObject({ method: 'GET', url: '/media/meta' });
+		expect(routingOf('media', 'getUploadUrl')).toMatchObject({ method: 'GET', url: '/media/uploadUrl' });
+		expect(routingOf('media', 'upload')).toMatchObject({ method: 'POST', url: '/media/upload' });
+		expect(routingOf('media', 'resize')).toMatchObject({ method: 'POST', url: '/media/resize' });
+	});
+	it('operations remain alphabetized', () => expectAlphabetized(operationsFor('media')));
+});
+
+describe('analytics resource extensions', () => {
+	it('routes new operations correctly', () => {
+		expect(routingOf('analytics', 'getInstagramOnlineFollowers')).toMatchObject({ method: 'GET', url: '/analytics/getInstagramOnlineFollowers' });
+		expect(routingOf('analytics', 'getYouTubePlaylists')).toMatchObject({ method: 'GET', url: '/analytics/youTubePlaylists' });
+	});
+	it('operations remain alphabetized', () => expectAlphabetized(operationsFor('analytics')));
+});

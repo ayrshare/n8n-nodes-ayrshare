@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForMedia = {
 	resource: ['media'],
@@ -23,6 +24,54 @@ export const mediaDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/media',
+					},
+				},
+			},
+			{
+				name: 'Get Metadata',
+				value: 'getMetadata',
+				action: 'Get media metadata',
+				description: 'Get the type, dimensions, and size of a media file by URL',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/media/meta',
+					},
+				},
+			},
+			{
+				name: 'Get Upload URL',
+				value: 'getUploadUrl',
+				action: 'Get a media upload URL',
+				description: 'Get a presigned URL to upload a large media file via HTTP PUT',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/media/uploadUrl',
+					},
+				},
+			},
+			{
+				name: 'Resize',
+				value: 'resize',
+				action: 'Resize an image',
+				description: 'Resize an image to the recommended dimensions of a social network (Max Pack)',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/media/resize',
+					},
+				},
+			},
+			{
+				name: 'Upload',
+				value: 'upload',
+				action: 'Upload media',
+				description: 'Upload a Base64-encoded media file to the media gallery',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/media/upload',
 					},
 				},
 			},
@@ -60,5 +109,213 @@ export const mediaDescription: INodeProperties[] = [
 				property: 'mediaUrl',
 			},
 		},
+	},
+	{
+		displayName: 'Media URL',
+		name: 'metaUrl',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The publicly accessible URL of the media file to inspect',
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['getMetadata'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'query',
+				property: 'url',
+			},
+		},
+	},
+	{
+		displayName: 'File Name',
+		name: 'fileName',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The file name including extension, e.g. video.mp4',
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['getUploadUrl'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'query',
+				property: 'fileName',
+			},
+		},
+	},
+	{
+		displayName: 'Content Type',
+		name: 'contentType',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The MIME type of the file, e.g. image/jpeg or video/mp4',
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['getUploadUrl'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'query',
+				property: 'contentType',
+			},
+		},
+	},
+	{
+		displayName: 'File (Base64)',
+		name: 'file',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The media file contents encoded as Base64, e.g. data:image/png;base64,iVBOR…',
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['upload'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'file',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['upload'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				default: '',
+				description: 'A description to store with the media file',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'description',
+					},
+				},
+			},
+			{
+				displayName: 'File Name',
+				name: 'fileName',
+				type: 'string',
+				default: '',
+				description: 'The file name including extension, e.g. logo.png',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'fileName',
+					},
+				},
+			},
+		],
+	},
+	{
+		displayName: 'Image URL',
+		name: 'imageUrl',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The publicly accessible URL of the image to resize',
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['resize'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'imageUrl',
+			},
+		},
+	},
+	{
+		displayName: 'Platforms',
+		name: 'platforms',
+		type: 'multiOptions',
+		required: true,
+		default: [],
+		options: PLATFORM_OPTIONS,
+		description: 'The social networks whose recommended dimensions to resize for',
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['resize'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'platform',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['media'],
+				operation: ['resize'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Convert to JPG',
+				name: 'convertToJpg',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to convert the resized image to JPG',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'convertToJpg',
+					},
+				},
+			},
+			{
+				displayName: 'Mode',
+				name: 'mode',
+				type: 'options',
+				default: 'fit',
+				description: 'How the image is fitted to the target dimensions',
+				options: [
+					{ name: 'Blur', value: 'blur' },
+					{ name: 'Fit', value: 'fit' },
+					{ name: 'Zoom', value: 'zoom' },
+				],
+				routing: {
+					send: {
+						type: 'body',
+						property: 'mode',
+					},
+				},
+			},
+		],
 	},
 ];

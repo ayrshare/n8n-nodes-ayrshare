@@ -97,6 +97,19 @@ export const historyDescription: INodeProperties[] = [
 		},
 		options: [
 			{
+				displayName: 'End Date',
+				name: 'endDate',
+				type: 'dateTime',
+				default: '',
+				description: 'Only return posts created before this UTC datetime',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'endDate',
+					},
+				},
+			},
+			{
 				displayName: 'Last Days',
 				name: 'lastDays',
 				type: 'number',
@@ -122,6 +135,39 @@ export const historyDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'limit',
+					},
+				},
+			},
+			{
+				displayName: 'Start Date',
+				name: 'startDate',
+				type: 'dateTime',
+				default: '',
+				description: 'Only return posts created after this UTC datetime',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'startDate',
+					},
+				},
+			},
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				default: 'success',
+				description: 'Only return posts with this status',
+				options: [
+					{ name: 'Awaiting Approval', value: 'awaiting approval' },
+					{ name: 'Deleted', value: 'deleted' },
+					{ name: 'Error', value: 'error' },
+					{ name: 'Pending', value: 'pending' },
+					{ name: 'Success', value: 'success' },
+				],
+				routing: {
+					send: {
+						type: 'query',
+						property: 'status',
 					},
 				},
 			},
