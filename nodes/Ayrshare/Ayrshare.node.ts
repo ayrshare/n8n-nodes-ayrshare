@@ -1,5 +1,6 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
 import { postDescription } from './resources/post';
+import { historyDescription } from './resources/history';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -38,6 +39,10 @@ export class Ayrshare implements INodeType {
 				noDataExpression: true,
 				options: [
 					{
+						name: 'History',
+						value: 'history',
+					},
+					{
 						name: 'Post',
 						value: 'post',
 					},
@@ -45,6 +50,7 @@ export class Ayrshare implements INodeType {
 				default: 'post',
 			},
 			...postDescription,
+			...historyDescription,
 		],
 	};
 }

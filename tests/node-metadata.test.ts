@@ -60,3 +60,13 @@ describe('post resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('post')));
 });
+
+describe('history resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('history'));
+	it('routes correctly', () => {
+		expect(routingOf('history', 'getAll')).toMatchObject({ method: 'GET', url: '/history' });
+		expect(routingOf('history', 'get').url).toContain('/history/{{$parameter.postId}}');
+		expect(routingOf('history', 'getByPlatform').url).toContain('/history/{{$parameter.platform}}');
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('history')));
+});
