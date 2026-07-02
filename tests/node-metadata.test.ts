@@ -70,3 +70,12 @@ describe('history resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('history')));
 });
+
+describe('analytics resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('analytics'));
+	it('routes correctly', () => {
+		expect(routingOf('analytics', 'getPost')).toMatchObject({ method: 'POST', url: '/analytics/post' });
+		expect(routingOf('analytics', 'getSocial')).toMatchObject({ method: 'POST', url: '/analytics/social' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('analytics')));
+});
