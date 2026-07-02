@@ -43,15 +43,38 @@ describe('node basics', () => {
 	it('requires the ayrshareApi credential', () => {
 		expect(node.description.credentials).toEqual([{ name: 'ayrshareApi', required: true }]);
 	});
-	it('credential sends Bearer auth and tests against /user', () => {
+	it('credential tests against /user', () => {
 		const cred = new AyrshareApi();
 		expect(cred.test.request.url).toBe('/user');
 		expect(cred.test.request.baseURL).toBe('https://api.ayrshare.com/api');
-		const headers = cred.authenticate.properties.headers!;
-		expect(headers.Authorization).toBe('=Bearer {{$credentials.apiKey}}');
-		expect(headers['Profile-Key']).toBe('={{$credentials.profileKey || undefined}}');
-		expect(headers['X-Twitter-OAuth1-Api-Key']).toBe('={{$credentials.xApiKey || undefined}}');
-		expect(headers['X-Twitter-OAuth1-Api-Secret']).toBe('={{$credentials.xApiSecret || undefined}}');
+	});
+	it('authenticate sends Bearer auth and omits optional headers when fields are empty', async () => {
+		const cred = new AyrshareApi();
+		const result = await cred.authenticate(
+			{ apiKey: 'test-key', profileKey: '', xApiKey: '', xApiSecret: '' },
+			{ url: '/user', headers: { Accept: 'application/json' } },
+		);
+		expect(result.headers).toEqual({
+			Accept: 'application/json',
+			Authorization: 'Bearer test-key',
+		});
+		// the literal string "undefined" in Profile-Key causes Ayrshare error 144
+		expect(Object.keys(result.headers!)).not.toContain('Profile-Key');
+		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth1-Api-Key');
+		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth1-Api-Secret');
+	});
+	it('authenticate sends optional headers when fields are set', async () => {
+		const cred = new AyrshareApi();
+		const result = await cred.authenticate(
+			{ apiKey: 'test-key', profileKey: 'pk-1', xApiKey: 'xk-1', xApiSecret: 'xs-1' },
+			{ url: '/user' },
+		);
+		expect(result.headers).toMatchObject({
+			Authorization: 'Bearer test-key',
+			'Profile-Key': 'pk-1',
+			'X-Twitter-OAuth1-Api-Key': 'xk-1',
+			'X-Twitter-OAuth1-Api-Secret': 'xs-1',
+		});
 	});
 });
 

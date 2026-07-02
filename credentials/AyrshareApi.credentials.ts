@@ -1,7 +1,8 @@
 import type {
-	IAuthenticateGeneric,
+	ICredentialDataDecryptedObject,
 	ICredentialTestRequest,
 	ICredentialType,
+	IHttpRequestOptions,
 	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
@@ -58,17 +59,30 @@ export class AyrshareApi implements ICredentialType {
 		},
 	];
 
-	authenticate: IAuthenticateGeneric = {
-		type: 'generic',
-		properties: {
-			headers: {
-				Authorization: '=Bearer {{$credentials.apiKey}}',
-				'Profile-Key': '={{$credentials.profileKey || undefined}}',
-				'X-Twitter-OAuth1-Api-Key': '={{$credentials.xApiKey || undefined}}',
-				'X-Twitter-OAuth1-Api-Secret': '={{$credentials.xApiSecret || undefined}}',
-			},
-		},
-	};
+	// Programmatic authentication so the optional headers are only sent when
+	// their credential fields are non-empty. An expression like
+	// `={{$credentials.profileKey || undefined}}` resolves to the literal
+	// string "undefined", which the Ayrshare API rejects (error 144).
+	async authenticate(
+		credentials: ICredentialDataDecryptedObject,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const headers: Record<string, string> = {
+			...(requestOptions.headers as Record<string, string>),
+			Authorization: `Bearer ${credentials.apiKey as string}`,
+		};
+		if (credentials.profileKey) {
+			headers['Profile-Key'] = credentials.profileKey as string;
+		}
+		if (credentials.xApiKey) {
+			headers['X-Twitter-OAuth1-Api-Key'] = credentials.xApiKey as string;
+		}
+		if (credentials.xApiSecret) {
+			headers['X-Twitter-OAuth1-Api-Secret'] = credentials.xApiSecret as string;
+		}
+		requestOptions.headers = headers;
+		return requestOptions;
+	}
 
 	test: ICredentialTestRequest = {
 		request: {
