@@ -19,6 +19,15 @@ export class AyrshareApi implements ICredentialType {
 
 	documentationUrl = 'https://github.com/ayrshare/n8n-nodes-ayrshare?tab=readme-ov-file#credentials';
 
+	// Expose this credential in the HTTP Request node's predefined credential
+	// list, so any Ayrshare endpoint not covered by the node can still be
+	// called with the same stored credential.
+	httpRequestNode = {
+		name: 'Ayrshare',
+		docsUrl: 'https://www.ayrshare.com/docs',
+		apiBaseUrl: 'https://api.ayrshare.com/api/',
+	};
+
 	properties: INodeProperties[] = [
 		{
 			displayName: 'API Key',
