@@ -1,0 +1,246 @@
+import type { INodeProperties } from 'n8n-workflow';
+
+const showOnlyForAutomation = {
+	resource: ['automation'],
+};
+
+export const automationDescription: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: {
+			show: showOnlyForAutomation,
+		},
+		options: [
+			{
+				name: 'Create',
+				value: 'create',
+				action: 'Create an automation',
+				description: 'Create a direct-message automation (Instagram, Business plan)',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/automations',
+					},
+				},
+			},
+			{
+				name: 'Delete',
+				value: 'deleteAutomation',
+				action: 'Delete an automation',
+				description: 'Delete an automation by its ID',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '=/automations/{{$parameter.automationId}}',
+					},
+				},
+			},
+			{
+				name: 'Get',
+				value: 'get',
+				action: 'Get an automation',
+				description: 'Get an automation by its ID',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/automations/{{$parameter.automationId}}',
+					},
+				},
+			},
+			{
+				name: 'Get Activity',
+				value: 'getActivity',
+				action: 'Get automation activity',
+				description: 'Get the recent activity of an automation',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/automations/{{$parameter.automationId}}/activity',
+					},
+				},
+			},
+			{
+				name: 'Get Many',
+				value: 'getAll',
+				action: 'Get many automations',
+				description: 'List the automations of the profile',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/automations',
+					},
+				},
+			},
+			{
+				name: 'Update',
+				value: 'update',
+				action: 'Update an automation',
+				description: 'Update an automation by its ID',
+				routing: {
+					request: {
+						method: 'PUT',
+						url: '=/automations/{{$parameter.automationId}}',
+					},
+				},
+			},
+		],
+		default: 'getAll',
+	},
+	{
+		displayName: 'Automation ID',
+		name: 'automationId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The ID of the automation, e.g. auto_9xKp2Lm4nQ',
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['deleteAutomation', 'get', 'getActivity', 'update'],
+			},
+		},
+	},
+	{
+		displayName: 'Platform',
+		name: 'platform',
+		type: 'options',
+		required: true,
+		default: 'instagram',
+		options: [{ name: 'Instagram', value: 'instagram' }],
+		description: 'The social network the automation runs on. Currently only Instagram is supported.',
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['create'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'platform',
+			},
+		},
+	},
+	{
+		displayName: 'Name',
+		name: 'name',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The name of the automation',
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['create'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'name',
+			},
+		},
+	},
+	{
+		displayName: 'Triggers (JSON)',
+		name: 'triggers',
+		type: 'json',
+		required: true,
+		default: '[]',
+		description: 'Array of trigger objects, e.g. [{"type":"comment_keyword","keywords":["LINK"]}]. See the Ayrshare automations documentation.',
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['create', 'update'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'triggers',
+				value: '={{ JSON.parse($value) }}',
+			},
+		},
+	},
+	{
+		displayName: 'Actions (JSON)',
+		name: 'actions',
+		type: 'json',
+		required: true,
+		default: '[]',
+		description: 'Array of action objects, e.g. [{"type":"send_dm","message":"Here is the link!"}]. See the Ayrshare automations documentation.',
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['create', 'update'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'actions',
+				value: '={{ JSON.parse($value) }}',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['create', 'update'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				default: '',
+				description: 'A description of the automation',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'description',
+					},
+				},
+			},
+		],
+	},
+	{
+		displayName: 'Filters',
+		name: 'filters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['automation'],
+				operation: ['getAll'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Platform',
+				name: 'platform',
+				type: 'options',
+				default: 'instagram',
+				options: [{ name: 'Instagram', value: 'instagram' }],
+				description: 'Only return automations for this platform',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'platform',
+					},
+				},
+			},
+		],
+	},
+];

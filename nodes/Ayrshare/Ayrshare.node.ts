@@ -14,6 +14,8 @@ import { messageDescription } from './resources/message';
 import { reviewDescription } from './resources/review';
 import { hashtagDescription } from './resources/hashtag';
 import { generateDescription } from './resources/generate';
+import { brandDescription } from './resources/brand';
+import { automationDescription } from './resources/automation';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -58,6 +60,14 @@ export class Ayrshare implements INodeType {
 					{
 						name: 'Auto-Schedule',
 						value: 'autoSchedule',
+					},
+					{
+						name: 'Automation',
+						value: 'automation',
+					},
+					{
+						name: 'Brand',
+						value: 'brand',
 					},
 					{
 						name: 'Comment',
@@ -129,6 +139,8 @@ export class Ayrshare implements INodeType {
 			...reviewDescription,
 			...hashtagDescription,
 			...generateDescription,
+			...brandDescription,
+			...automationDescription,
 		],
 	};
 }

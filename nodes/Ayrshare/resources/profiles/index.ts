@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForProfiles = {
 	resource: ['profiles'],
@@ -27,6 +28,21 @@ export const profilesDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Delete',
+				value: 'deleteProfile',
+				action: 'Delete a user profile',
+				description: 'Delete a User Profile by its Profile-Key (Business plan). This cannot be undone.',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '/profiles',
+						headers: {
+							'Profile-Key': '={{$parameter.targetProfileKey}}',
+						},
+					},
+				},
+			},
+			{
 				name: 'Generate JWT URL',
 				value: 'generateJwtUrl',
 				action: 'Generate a social linking URL',
@@ -50,8 +66,163 @@ export const profilesDescription: INodeProperties[] = [
 					},
 				},
 			},
+			{
+				name: 'Unlink Social Network',
+				value: 'unlinkSocial',
+				action: 'Unlink a social network',
+				description: 'Unlink a social account from a User Profile (Business plan). This cannot be undone.',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '/profiles/social',
+						headers: {
+							'Profile-Key': '={{$parameter.targetProfileKey}}',
+						},
+					},
+				},
+			},
+			{
+				name: 'Update',
+				value: 'update',
+				action: 'Update a user profile',
+				description: 'Update the settings of a User Profile (Business plan)',
+				routing: {
+					request: {
+						method: 'PATCH',
+						url: '/profiles',
+						headers: {
+							'Profile-Key': '={{$parameter.targetProfileKey}}',
+						},
+					},
+				},
+			},
 		],
 		default: 'getAll',
+	},
+	{
+		displayName: 'Target Profile Key',
+		name: 'targetProfileKey',
+		type: 'string',
+		typeOptions: {
+			password: true,
+		},
+		required: true,
+		default: '',
+		description: 'The Profile-Key of the User Profile to act on',
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['deleteProfile', 'unlinkSocial', 'update'],
+			},
+		},
+	},
+	{
+		displayName: 'Platform',
+		name: 'platform',
+		type: 'options',
+		required: true,
+		default: 'instagram',
+		options: PLATFORM_OPTIONS,
+		description: 'The social network to unlink from the profile',
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['unlinkSocial'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'platform',
+			},
+		},
+	},
+	{
+		displayName: 'Title',
+		name: 'title',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The new name of the User Profile',
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['update'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'title',
+			},
+		},
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['update'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Hide Logo',
+				name: 'hideLogo',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to hide the logo on the social-linking page',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'hideLogo',
+					},
+				},
+			},
+			{
+				displayName: 'Hide Top Header',
+				name: 'hideTopHeader',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to hide the header on the social-linking page',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'hideTopHeader',
+					},
+				},
+			},
+			{
+				displayName: 'Messaging Active',
+				name: 'messagingActive',
+				type: 'boolean',
+				default: false,
+				description: 'Whether direct-message features are active for the profile',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'messagingActive',
+					},
+				},
+			},
+			{
+				displayName: 'Top Header',
+				name: 'topHeader',
+				type: 'string',
+				default: '',
+				description: 'Custom header text on the social-linking page',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'topHeader',
+					},
+				},
+			},
+		],
 	},
 	{
 		displayName: 'Title',

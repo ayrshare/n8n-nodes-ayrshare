@@ -284,3 +284,44 @@ describe('generate resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('generate')));
 });
+
+describe('profiles resource extensions', () => {
+	it('routes update, delete, unlink correctly', () => {
+		expect(routingOf('profiles', 'update')).toMatchObject({ method: 'PATCH', url: '/profiles' });
+		expect(routingOf('profiles', 'deleteProfile')).toMatchObject({ method: 'DELETE', url: '/profiles' });
+		expect(routingOf('profiles', 'unlinkSocial')).toMatchObject({ method: 'DELETE', url: '/profiles/social' });
+	});
+	it('update/delete/unlink send the target Profile-Key header', () => {
+		for (const op of ['update', 'deleteProfile', 'unlinkSocial']) {
+			const opt = operationsFor('profiles').find((o) => o.value === op)! as INodePropertyOptions & {
+				routing: { request: { headers?: Record<string, string> } };
+			};
+			expect(opt.routing.request.headers?.['Profile-Key']).toBe('={{$parameter.targetProfileKey}}');
+		}
+	});
+	it('operations remain alphabetized', () => expectAlphabetized(operationsFor('profiles')));
+});
+
+describe('brand resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('brand'));
+	it('routes correctly', () => {
+		expect(routingOf('brand', 'getByUser')).toMatchObject({ method: 'GET', url: '/brand/byUser' });
+		expect(routingOf('brand', 'searchKeyword')).toMatchObject({ method: 'GET', url: '/listen/keyword' });
+		expect(routingOf('brand', 'searchPages').url).toContain('/brand/search/{{$parameter.platform}}');
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('brand')));
+});
+
+describe('automation resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('automation'));
+	it('routes correctly', () => {
+		expect(routingOf('automation', 'create')).toMatchObject({ method: 'POST', url: '/automations' });
+		expect(routingOf('automation', 'deleteAutomation').method).toBe('DELETE');
+		expect(routingOf('automation', 'deleteAutomation').url).toContain('/automations/{{$parameter.automationId}}');
+		expect(routingOf('automation', 'get').url).toContain('/automations/{{$parameter.automationId}}');
+		expect(routingOf('automation', 'getActivity').url).toContain('/automations/{{$parameter.automationId}}/activity');
+		expect(routingOf('automation', 'getAll')).toMatchObject({ method: 'GET', url: '/automations' });
+		expect(routingOf('automation', 'update').method).toBe('PUT');
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('automation')));
+});
