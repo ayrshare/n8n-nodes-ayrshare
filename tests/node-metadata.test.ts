@@ -175,3 +175,45 @@ describe('validate resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('validate')));
 });
+
+describe('user resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('user'));
+	it('routes correctly', () => {
+		expect(routingOf('user', 'get')).toMatchObject({ method: 'GET', url: '/user' });
+		expect(routingOf('user', 'getPinterestBoards')).toMatchObject({ method: 'GET', url: '/user/details/pinterest' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('user')));
+});
+
+describe('autoSchedule resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('autoSchedule'));
+	it('routes correctly', () => {
+		expect(routingOf('autoSchedule', 'deleteSchedule')).toMatchObject({ method: 'DELETE', url: '/auto-schedule/delete' });
+		expect(routingOf('autoSchedule', 'getPending')).toMatchObject({ method: 'GET', url: '/auto-schedule/pending' });
+		expect(routingOf('autoSchedule', 'list')).toMatchObject({ method: 'GET', url: '/auto-schedule/list' });
+		expect(routingOf('autoSchedule', 'set')).toMatchObject({ method: 'POST', url: '/auto-schedule/set' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('autoSchedule')));
+});
+
+describe('webhook resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('webhook'));
+	it('routes correctly', () => {
+		expect(routingOf('webhook', 'getHistory')).toMatchObject({ method: 'GET', url: '/hook/history' });
+		expect(routingOf('webhook', 'list')).toMatchObject({ method: 'GET', url: '/hook/webhook' });
+		expect(routingOf('webhook', 'register')).toMatchObject({ method: 'POST', url: '/hook/webhook' });
+		expect(routingOf('webhook', 'unregister')).toMatchObject({ method: 'DELETE', url: '/hook/webhook' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('webhook')));
+});
+
+describe('link resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('link'));
+	it('routes correctly', () => {
+		expect(routingOf('link', 'create')).toMatchObject({ method: 'POST', url: '/links' });
+		expect(routingOf('link', 'getAnalytics').url).toContain('/links/{{$parameter.linkId}}');
+		expect(routingOf('link', 'update').method).toBe('PUT');
+		expect(routingOf('link', 'update').url).toContain('/links/{{$parameter.linkId}}');
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('link')));
+});

@@ -6,6 +6,10 @@ import { commentsDescription } from './resources/comments';
 import { mediaDescription } from './resources/media';
 import { profilesDescription } from './resources/profiles';
 import { validateDescription } from './resources/validate';
+import { userDescription } from './resources/user';
+import { autoScheduleDescription } from './resources/autoSchedule';
+import { webhookDescription } from './resources/webhook';
+import { linkDescription } from './resources/link';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -48,12 +52,20 @@ export class Ayrshare implements INodeType {
 						value: 'analytics',
 					},
 					{
+						name: 'Auto-Schedule',
+						value: 'autoSchedule',
+					},
+					{
 						name: 'Comment',
 						value: 'comments',
 					},
 					{
 						name: 'History',
 						value: 'history',
+					},
+					{
+						name: 'Link',
+						value: 'link',
 					},
 					{
 						name: 'Media',
@@ -68,8 +80,16 @@ export class Ayrshare implements INodeType {
 						value: 'profiles',
 					},
 					{
+						name: 'User',
+						value: 'user',
+					},
+					{
 						name: 'Validation',
 						value: 'validate',
+					},
+					{
+						name: 'Webhook',
+						value: 'webhook',
 					},
 				],
 				default: 'post',
@@ -81,6 +101,10 @@ export class Ayrshare implements INodeType {
 			...mediaDescription,
 			...profilesDescription,
 			...validateDescription,
+			...userDescription,
+			...autoScheduleDescription,
+			...webhookDescription,
+			...linkDescription,
 		],
 	};
 }

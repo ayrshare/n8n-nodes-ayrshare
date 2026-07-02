@@ -1,0 +1,176 @@
+import type { INodeProperties } from 'n8n-workflow';
+
+const showOnlyForAutoSchedule = {
+	resource: ['autoSchedule'],
+};
+
+export const autoScheduleDescription: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: {
+			show: showOnlyForAutoSchedule,
+		},
+		options: [
+			{
+				name: 'Delete',
+				value: 'deleteSchedule',
+				action: 'Delete an auto schedule',
+				description: 'Delete an auto-post schedule by its title',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '/auto-schedule/delete',
+					},
+				},
+			},
+			{
+				name: 'Get Pending',
+				value: 'getPending',
+				action: 'Get pending auto schedule posts',
+				description: 'Get the posts waiting to be published via auto schedule',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/auto-schedule/pending',
+					},
+				},
+			},
+			{
+				name: 'List',
+				value: 'list',
+				action: 'List auto schedules',
+				description: 'List the auto-post schedules set on the profile',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/auto-schedule/list',
+					},
+				},
+			},
+			{
+				name: 'Set',
+				value: 'set',
+				action: 'Set an auto schedule',
+				description: 'Create or update an auto-post schedule of publishing times',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/auto-schedule/set',
+					},
+				},
+			},
+		],
+		default: 'list',
+	},
+	{
+		displayName: 'Schedule Times',
+		name: 'schedule',
+		type: 'string',
+		typeOptions: {
+			multipleValues: true,
+		},
+		required: true,
+		default: [],
+		description: 'UTC times to publish at, e.g. 13:05Z or 20:15Z',
+		displayOptions: {
+			show: {
+				resource: ['autoSchedule'],
+				operation: ['set'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'schedule',
+			},
+		},
+	},
+	{
+		displayName: 'Title',
+		name: 'title',
+		type: 'string',
+		default: '',
+		description: 'The name of the schedule. Defaults to "default" when left empty.',
+		displayOptions: {
+			show: {
+				resource: ['autoSchedule'],
+				operation: ['set', 'deleteSchedule'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'title',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['autoSchedule'],
+				operation: ['set'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Days of Week',
+				name: 'daysOfWeek',
+				type: 'multiOptions',
+				default: [],
+				description: 'Days of the week to publish on. Publishes every day when empty.',
+				options: [
+					{ name: 'Friday', value: 'friday' },
+					{ name: 'Monday', value: 'monday' },
+					{ name: 'Saturday', value: 'saturday' },
+					{ name: 'Sunday', value: 'sunday' },
+					{ name: 'Thursday', value: 'thursday' },
+					{ name: 'Tuesday', value: 'tuesday' },
+					{ name: 'Wednesday', value: 'wednesday' },
+				],
+				routing: {
+					send: {
+						type: 'body',
+						property: 'daysOfWeek',
+					},
+				},
+			},
+			{
+				displayName: 'Exclude Dates',
+				name: 'excludeDates',
+				type: 'string',
+				typeOptions: {
+					multipleValues: true,
+				},
+				default: [],
+				description: 'Dates to skip, formatted YYYY-MM-DD',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'excludeDates',
+					},
+				},
+			},
+			{
+				displayName: 'Start Date',
+				name: 'setStartDate',
+				type: 'dateTime',
+				default: '',
+				description: 'UTC datetime the schedule starts at',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'setStartDate',
+					},
+				},
+			},
+		],
+	},
+];
