@@ -18,41 +18,30 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-### Post
+73 operations across 17 resources:
 
-- **Create**: publish a post immediately or schedule it, to one or more social networks, with optional media attachments.
-- **Delete**: delete a post by its Ayrshare post ID.
-- **Get**: fetch the details and status of a post by its Ayrshare post ID.
-- **Retry**: retry publishing a post whose status is `error`.
+| Resource | Operations |
+|---|---|
+| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Retry, Update (scheduled posts) |
+| **History** | Get, Get by Platform, Get Many (with date/status/limit filters) |
+| **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
+| **Comment** | Create, Delete, Get Many, Reply |
+| **Media** | Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Upload (Base64), Verify URL |
+| **Profile** | Create, Delete, Generate JWT URL, Get Many, Unlink Social Network, Update (Business plan) |
+| **User** | Get, Get Pinterest Boards |
+| **Auto-Schedule** | Delete, Get Pending, List, Set |
+| **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
+| **Brand** | Get by User, Search Keyword (X), Search Pages (Facebook/LinkedIn) |
+| **Generation** | Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate (Max Pack) |
+| **Hashtag** | Auto Add (Max Pack), Check Banned, Recommend, Search |
+| **Link** | Create (with UTM parameters), Get Analytics, Update |
+| **Message** | Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook/Instagram/X DMs) |
+| **Review** | Delete Reply, Get, Get Many, Reply (Facebook Pages / Google Business Profile) |
+| **Validation** | Check Post Length, Moderate Content, Validate Post |
+| **Webhook** | Get History, List, Register, Unregister |
 
-### History
-
-- **Get**: fetch the history record of a single post by its Ayrshare post ID.
-- **Get by Platform**: fetch posts published on a specific platform, including posts sent outside of Ayrshare.
-- **Get Many**: fetch the posting history of the profile, with optional limit and last-days filters.
-
-### Analytics
-
-- **Get Post Analytics**: likes, comments, impressions, and other metrics for a post by its Ayrshare post ID.
-- **Get Social Analytics**: account-level analytics (followers, impressions, reach) for the linked social networks.
-
-### Comment
-
-- **Create**: add a comment to a published post.
-- **Delete**: delete all comments sent via Ayrshare on a post (by post ID), or a single comment (by comment ID).
-- **Get Many**: fetch the comments on a post by its Ayrshare post ID.
-- **Reply**: reply to an existing comment by its comment ID.
-
-### Media
-
-- **Get Many**: list the media files in the profile's media gallery.
-- **Verify URL**: check that a media URL exists and is publicly accessible before using it in a post.
-
-### Profile
-
-- **Create**: create a new User Profile under the primary account (Business plan).
-- **Generate JWT URL**: generate a single sign-on URL a client opens to link their social accounts (Business plan).
-- **Get Many**: list the User Profiles under the primary account (Business plan).
+Anything not covered by an operation can be called with the same stored credential via
+n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*).
 
 ## Credentials
 
@@ -85,4 +74,4 @@ For AI-agent workflows (drafting, validating, and publishing with an LLM in the 
 
 ## Version history
 
-- **0.1.0**: initial release. Resources: Post (Create, Delete, Get, Retry), History (Get, Get by Platform, Get Many), Analytics (Get Post Analytics, Get Social Analytics), Comment (Create, Delete, Get Many, Reply), Media (Get Many, Verify URL), Profile (Create, Generate JWT URL, Get Many). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret.
+- **0.1.0**: initial release. 73 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret; usable from the HTTP Request node.
