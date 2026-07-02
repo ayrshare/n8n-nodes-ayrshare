@@ -325,3 +325,14 @@ describe('automation resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('automation')));
 });
+
+describe('brand getByUser query serialization', () => {
+	it('sends platforms with bracket syntax (verified against live API)', () => {
+		const f = props.find(
+			(p) =>
+				p.name === 'platforms' &&
+				(p.displayOptions?.show?.resource as string[])?.includes('brand'),
+		)!;
+		expect(f.routing?.send).toMatchObject({ type: 'query', property: 'platforms[]' });
+	});
+});

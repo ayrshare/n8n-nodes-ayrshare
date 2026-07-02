@@ -77,7 +77,8 @@ export const brandDescription: INodeProperties[] = [
 		routing: {
 			send: {
 				type: 'query',
-				property: 'platforms',
+				// the API requires bracket syntax (platforms[]=x) for this query array
+				property: 'platforms[]',
 			},
 		},
 	},
