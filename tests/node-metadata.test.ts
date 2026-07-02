@@ -158,3 +158,20 @@ describe('media verify URL body param', () => {
 		expect(urlField.routing?.send).toMatchObject({ type: 'body', property: 'mediaUrl' });
 	});
 });
+
+describe('post resource extensions', () => {
+	it('routes update and copy correctly', () => {
+		expect(routingOf('post', 'update')).toMatchObject({ method: 'PATCH', url: '/post' });
+		expect(routingOf('post', 'copy')).toMatchObject({ method: 'POST', url: '/post/copy' });
+	});
+});
+
+describe('validate resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('validate'));
+	it('routes correctly', () => {
+		expect(routingOf('validate', 'checkLength')).toMatchObject({ method: 'POST', url: '/post/checkPostWeight' });
+		expect(routingOf('validate', 'moderate')).toMatchObject({ method: 'POST', url: '/validate/moderation' });
+		expect(routingOf('validate', 'validatePost')).toMatchObject({ method: 'POST', url: '/validate/post' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('validate')));
+});

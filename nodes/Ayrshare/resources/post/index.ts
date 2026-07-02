@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { postCreateDescription } from './create';
+import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForPosts = {
 	resource: ['post'],
@@ -15,6 +16,18 @@ export const postDescription: INodeProperties[] = [
 			show: showOnlyForPosts,
 		},
 		options: [
+			{
+				name: 'Copy',
+				value: 'copy',
+				action: 'Copy a post',
+				description: 'Copy an existing post to one or more social networks, immediately or scheduled',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/post/copy',
+					},
+				},
+			},
 			{
 				name: 'Create',
 				value: 'create',
@@ -63,6 +76,18 @@ export const postDescription: INodeProperties[] = [
 					},
 				},
 			},
+			{
+				name: 'Update',
+				value: 'update',
+				action: 'Update a scheduled post',
+				description: 'Update the schedule date, approval status, notes, or other metadata of a pending scheduled post',
+				routing: {
+					request: {
+						method: 'PATCH',
+						url: '/post',
+					},
+				},
+			},
 		],
 		default: 'create',
 	},
@@ -90,7 +115,7 @@ export const postDescription: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['post'],
-				operation: ['delete', 'retry'],
+				operation: ['delete', 'retry', 'update'],
 			},
 		},
 		routing: {
@@ -99,6 +124,156 @@ export const postDescription: INodeProperties[] = [
 				property: 'id',
 			},
 		},
+	},
+	{
+		displayName: 'Post ID',
+		name: 'postId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The Ayrshare post ID of the post to copy',
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['copy'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'postId',
+			},
+		},
+	},
+	{
+		displayName: 'Platforms',
+		name: 'platforms',
+		type: 'multiOptions',
+		required: true,
+		default: [],
+		options: PLATFORM_OPTIONS,
+		description: 'The social networks to copy the post to',
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['copy'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'platforms',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['copy'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Schedule Date',
+				name: 'scheduleDate',
+				type: 'dateTime',
+				default: '',
+				description:
+					'UTC datetime to schedule the copied post for, e.g. 2026-07-08T12:30:00Z. Leave empty to publish immediately.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'scheduleDate',
+					},
+				},
+			},
+		],
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['update'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Approved',
+				name: 'approved',
+				type: 'boolean',
+				default: false,
+				description: 'Whether the scheduled post is approved for publishing (approval workflow)',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'approved',
+					},
+				},
+			},
+			{
+				displayName: 'Disable Comments',
+				name: 'disableComments',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to disable comments on the post (supported platforms only)',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'disableComments',
+					},
+				},
+			},
+			{
+				displayName: 'Notes',
+				name: 'notes',
+				type: 'string',
+				default: '',
+				description: 'Internal notes to store with the post',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'notes',
+					},
+				},
+			},
+			{
+				displayName: 'Schedule Date',
+				name: 'scheduleDate',
+				type: 'dateTime',
+				default: '',
+				description: 'New UTC datetime to schedule the post for, e.g. 2026-07-08T12:30:00Z',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'scheduleDate',
+					},
+				},
+			},
+			{
+				displayName: 'Scheduled Pause',
+				name: 'scheduledPause',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to pause the scheduled post (prevents publishing until unpaused)',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'scheduledPause',
+					},
+				},
+			},
+		],
 	},
 	...postCreateDescription,
 ];

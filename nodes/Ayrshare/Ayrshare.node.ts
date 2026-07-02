@@ -5,6 +5,7 @@ import { analyticsDescription } from './resources/analytics';
 import { commentsDescription } from './resources/comments';
 import { mediaDescription } from './resources/media';
 import { profilesDescription } from './resources/profiles';
+import { validateDescription } from './resources/validate';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -66,6 +67,10 @@ export class Ayrshare implements INodeType {
 						name: 'Profile',
 						value: 'profiles',
 					},
+					{
+						name: 'Validation',
+						value: 'validate',
+					},
 				],
 				default: 'post',
 			},
@@ -75,6 +80,7 @@ export class Ayrshare implements INodeType {
 			...commentsDescription,
 			...mediaDescription,
 			...profilesDescription,
+			...validateDescription,
 		],
 	};
 }
