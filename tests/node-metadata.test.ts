@@ -235,3 +235,52 @@ describe('analytics resource extensions', () => {
 	});
 	it('operations remain alphabetized', () => expectAlphabetized(operationsFor('analytics')));
 });
+
+describe('message resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('message'));
+	it('routes correctly', () => {
+		expect(routingOf('message', 'getAll').url).toContain('/messages/{{$parameter.platform}}');
+		expect(routingOf('message', 'send').method).toBe('POST');
+		expect(routingOf('message', 'send').url).toContain('/messages/{{$parameter.platform}}');
+		expect(routingOf('message', 'updateStatus').method).toBe('PUT');
+		expect(routingOf('message', 'updateStatus').url).toContain('/messages/{{$parameter.platform}}/{{$parameter.conversationId}}');
+		expect(routingOf('message', 'getAutoResponse')).toMatchObject({ method: 'GET', url: '/messages/autoresponse' });
+		expect(routingOf('message', 'setAutoResponse')).toMatchObject({ method: 'POST', url: '/messages/autoresponse' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('message')));
+});
+
+describe('review resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('review'));
+	it('routes correctly', () => {
+		expect(routingOf('review', 'get').url).toContain('/reviews/{{$parameter.reviewId}}');
+		expect(routingOf('review', 'getAll')).toMatchObject({ method: 'GET', url: '/reviews' });
+		expect(routingOf('review', 'reply')).toMatchObject({ method: 'POST', url: '/reviews' });
+		expect(routingOf('review', 'deleteReply')).toMatchObject({ method: 'DELETE', url: '/reviews' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('review')));
+});
+
+describe('hashtag resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('hashtag'));
+	it('routes correctly', () => {
+		expect(routingOf('hashtag', 'autoAdd')).toMatchObject({ method: 'POST', url: '/hashtags/auto' });
+		expect(routingOf('hashtag', 'checkBanned')).toMatchObject({ method: 'GET', url: '/hashtags/banned' });
+		expect(routingOf('hashtag', 'recommend')).toMatchObject({ method: 'GET', url: '/hashtags/recommend' });
+		expect(routingOf('hashtag', 'search')).toMatchObject({ method: 'GET', url: '/hashtags/search' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('hashtag')));
+});
+
+describe('generate resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('generate'));
+	it('routes correctly', () => {
+		expect(routingOf('generate', 'altText')).toMatchObject({ method: 'POST', url: '/generate/altText' });
+		expect(routingOf('generate', 'postText')).toMatchObject({ method: 'POST', url: '/generate/post' });
+		expect(routingOf('generate', 'rewrite')).toMatchObject({ method: 'POST', url: '/generate/rewrite' });
+		expect(routingOf('generate', 'sentiment')).toMatchObject({ method: 'POST', url: '/generate/sentiment' });
+		expect(routingOf('generate', 'transcribeVideo')).toMatchObject({ method: 'POST', url: '/generate/transcription' });
+		expect(routingOf('generate', 'translate')).toMatchObject({ method: 'POST', url: '/generate/translate' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('generate')));
+});
