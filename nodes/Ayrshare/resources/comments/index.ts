@@ -1,0 +1,175 @@
+import type { INodeProperties } from 'n8n-workflow';
+import { PLATFORM_OPTIONS } from '../shared';
+
+const showOnlyForComments = {
+	resource: ['comments'],
+};
+
+export const commentsDescription: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: {
+			show: showOnlyForComments,
+		},
+		options: [
+			{
+				name: 'Create',
+				value: 'create',
+				action: 'Add a comment to a post',
+				description: 'Add a comment to a published post',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/comments',
+					},
+				},
+			},
+			{
+				name: 'Delete',
+				value: 'delete',
+				action: 'Delete comments',
+				description: 'Delete all comments sent via Ayrshare on a post (by post ID), or a single comment (by comment ID)',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '=/comments/{{$parameter.postId}}',
+					},
+				},
+			},
+			{
+				name: 'Get Many',
+				value: 'getAll',
+				action: 'Get comments on a post',
+				description: 'Get the comments on a post by its Ayrshare post ID',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/comments/{{$parameter.postId}}',
+					},
+				},
+			},
+			{
+				name: 'Reply',
+				value: 'reply',
+				action: 'Reply to a comment',
+				description: 'Reply to an existing comment by its comment ID',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '=/comments/reply/{{$parameter.commentId}}',
+					},
+				},
+			},
+		],
+		default: 'getAll',
+	},
+	{
+		displayName: 'Post ID',
+		name: 'postId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The Ayrshare post ID',
+		displayOptions: {
+			show: {
+				resource: ['comments'],
+				operation: ['getAll'],
+			},
+		},
+	},
+	{
+		displayName: 'Post or Comment ID',
+		name: 'postId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'An Ayrshare post ID to delete all comments sent via Ayrshare on that post, or an Ayrshare comment ID to delete a single comment',
+		displayOptions: {
+			show: {
+				resource: ['comments'],
+				operation: ['delete'],
+			},
+		},
+	},
+	{
+		displayName: 'Post ID',
+		name: 'postId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The Ayrshare post ID of the post to comment on',
+		displayOptions: {
+			show: {
+				resource: ['comments'],
+				operation: ['create'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'id',
+			},
+		},
+	},
+	{
+		displayName: 'Comment ID',
+		name: 'commentId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The ID of the comment to reply to',
+		displayOptions: {
+			show: {
+				resource: ['comments'],
+				operation: ['reply'],
+			},
+		},
+	},
+	{
+		displayName: 'Comment',
+		name: 'comment',
+		type: 'string',
+		typeOptions: {
+			rows: 2,
+		},
+		required: true,
+		default: '',
+		description: 'The text of the comment',
+		displayOptions: {
+			show: {
+				resource: ['comments'],
+				operation: ['create', 'reply'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'comment',
+			},
+		},
+	},
+	{
+		displayName: 'Platforms',
+		name: 'platforms',
+		type: 'multiOptions',
+		required: true,
+		default: [],
+		options: PLATFORM_OPTIONS,
+		description: 'The social networks to comment on',
+		displayOptions: {
+			show: {
+				resource: ['comments'],
+				operation: ['create', 'reply'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'platforms',
+			},
+		},
+	},
+];

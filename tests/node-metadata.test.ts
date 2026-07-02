@@ -79,3 +79,15 @@ describe('analytics resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('analytics')));
 });
+
+describe('comments resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('comments'));
+	it('routes correctly', () => {
+		expect(routingOf('comments', 'create')).toMatchObject({ method: 'POST', url: '/comments' });
+		expect(routingOf('comments', 'getAll').url).toContain('/comments/{{$parameter.postId}}');
+		expect(routingOf('comments', 'reply').url).toContain('/comments/reply/{{$parameter.commentId}}');
+		expect(routingOf('comments', 'delete').method).toBe('DELETE');
+		expect(routingOf('comments', 'delete').url).toContain('/comments/{{$parameter.postId}}');
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('comments')));
+});

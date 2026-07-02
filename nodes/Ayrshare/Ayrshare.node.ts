@@ -2,6 +2,7 @@ import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from '
 import { postDescription } from './resources/post';
 import { historyDescription } from './resources/history';
 import { analyticsDescription } from './resources/analytics';
+import { commentsDescription } from './resources/comments';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -44,6 +45,10 @@ export class Ayrshare implements INodeType {
 						value: 'analytics',
 					},
 					{
+						name: 'Comment',
+						value: 'comments',
+					},
+					{
 						name: 'History',
 						value: 'history',
 					},
@@ -57,6 +62,7 @@ export class Ayrshare implements INodeType {
 			...postDescription,
 			...historyDescription,
 			...analyticsDescription,
+			...commentsDescription,
 		],
 	};
 }
