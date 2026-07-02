@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForPostCreate = {
 	resource: ['post'],
@@ -33,21 +34,7 @@ export const postCreateDescription: INodeProperties[] = [
 		required: true,
 		default: [],
 		description: 'The social networks to publish to',
-		options: [
-			{ name: 'Bluesky', value: 'bluesky' },
-			{ name: 'Facebook', value: 'facebook' },
-			{ name: 'Google Business Profile', value: 'gmb' },
-			{ name: 'Instagram', value: 'instagram' },
-			{ name: 'LinkedIn', value: 'linkedin' },
-			{ name: 'Pinterest', value: 'pinterest' },
-			{ name: 'Reddit', value: 'reddit' },
-			{ name: 'Snapchat', value: 'snapchat' },
-			{ name: 'Telegram', value: 'telegram' },
-			{ name: 'Threads', value: 'threads' },
-			{ name: 'TikTok', value: 'tiktok' },
-			{ name: 'X (Twitter)', value: 'twitter' },
-			{ name: 'YouTube', value: 'youtube' },
-		],
+		options: PLATFORM_OPTIONS,
 		displayOptions: {
 			show: showOnlyForPostCreate,
 		},
