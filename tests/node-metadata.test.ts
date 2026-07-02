@@ -100,3 +100,13 @@ describe('media resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('media')));
 });
+
+describe('profiles resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('profiles'));
+	it('routes correctly', () => {
+		expect(routingOf('profiles', 'create')).toMatchObject({ method: 'POST', url: '/profiles' });
+		expect(routingOf('profiles', 'getAll')).toMatchObject({ method: 'GET', url: '/profiles' });
+		expect(routingOf('profiles', 'generateJwtUrl')).toMatchObject({ method: 'POST', url: '/profiles/generateJWT' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('profiles')));
+});
