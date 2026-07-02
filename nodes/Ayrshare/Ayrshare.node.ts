@@ -3,6 +3,7 @@ import { postDescription } from './resources/post';
 import { historyDescription } from './resources/history';
 import { analyticsDescription } from './resources/analytics';
 import { commentsDescription } from './resources/comments';
+import { mediaDescription } from './resources/media';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -53,6 +54,10 @@ export class Ayrshare implements INodeType {
 						value: 'history',
 					},
 					{
+						name: 'Media',
+						value: 'media',
+					},
+					{
 						name: 'Post',
 						value: 'post',
 					},
@@ -63,6 +68,7 @@ export class Ayrshare implements INodeType {
 			...historyDescription,
 			...analyticsDescription,
 			...commentsDescription,
+			...mediaDescription,
 		],
 	};
 }

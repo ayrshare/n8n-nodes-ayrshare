@@ -91,3 +91,12 @@ describe('comments resource', () => {
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('comments')));
 });
+
+describe('media resource', () => {
+	it('is registered', () => expect(resourceOptions()).toContain('media'));
+	it('routes correctly', () => {
+		expect(routingOf('media', 'verifyUrl')).toMatchObject({ method: 'POST', url: '/media/urlExists' });
+		expect(routingOf('media', 'getAll')).toMatchObject({ method: 'GET', url: '/media' });
+	});
+	it('operations are alphabetized', () => expectAlphabetized(operationsFor('media')));
+});
