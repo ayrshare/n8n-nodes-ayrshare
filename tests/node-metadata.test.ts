@@ -119,3 +119,14 @@ describe('credential X BYO support', () => {
 		expect(names).toContain('xApiSecret');
 	});
 });
+
+describe('media verify URL body param', () => {
+	it('sends the media URL as body property "mediaUrl" (verified against live API)', () => {
+		const urlField = props.find(
+			(p) =>
+				p.name === 'url' &&
+				(p.displayOptions?.show?.resource as string[])?.includes('media'),
+		)!;
+		expect(urlField.routing?.send).toMatchObject({ type: 'body', property: 'mediaUrl' });
+	});
+});

@@ -57,7 +57,7 @@ export const mediaDescription: INodeProperties[] = [
 		routing: {
 			send: {
 				type: 'body',
-				property: 'url',
+				property: 'mediaUrl',
 			},
 		},
 	},
