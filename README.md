@@ -85,6 +85,11 @@ See `docker-compose.dev.yml` for how the node is mounted into the container.
 After code changes, run it again (or `npm run build` and restart the container).
 Your local n8n account and credentials persist in a Docker volume between runs.
 
+Note: a locally mounted node registers as `CUSTOM.ayrshare`, whereas an
+installed package registers as `n8n-nodes-ayrshare.ayrshare`. Workflows exported
+from this dev instance therefore need the Ayrshare node re-selected when opened
+on an instance that installed the published package.
+
 Alternatively, `npm run dev` launches a standalone n8n with the node hot-loaded —
 but standalone npm installs of n8n occasionally break on floating transitive
 dependencies; the Docker route is immune to that, which is why it's the default

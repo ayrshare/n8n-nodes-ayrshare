@@ -10,8 +10,12 @@ const stage = fileURLToPath(new URL('../.n8n-dev/n8n-nodes-ayrshare', import.met
 
 execSync('npm run build', { stdio: 'inherit', cwd: root });
 
-rmSync(stage, { recursive: true, force: true });
+// Clear the staged contents but keep the stage directory itself: a re-run
+// while the container is up must not delete the bind-mount target inode, or
+// the running n8n sees a stale/empty mount until the container is restarted.
 mkdirSync(stage, { recursive: true });
+rmSync(`${stage}/dist`, { recursive: true, force: true });
+rmSync(`${stage}/package.json`, { force: true });
 cpSync(`${root}/package.json`, `${stage}/package.json`);
 cpSync(`${root}/dist`, `${stage}/dist`, { recursive: true });
 
