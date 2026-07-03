@@ -18,17 +18,17 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-73 operations across 17 resources:
+76 operations across 17 resources:
 
 | Resource | Operations |
 |---|---|
-| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Retry, Update (scheduled posts) |
+| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Retry, Update (scheduled posts) |
 | **History** | Get, Get by Platform, Get Many (with date/status/limit filters) |
 | **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
 | **Comment** | Create, Delete, Get Many, Reply |
 | **Media** | Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Upload (Base64), Verify URL |
 | **Profile** | Create, Delete, Generate JWT URL, Get Many, Unlink Social Network, Update (Business plan) |
-| **User** | Get, Get Pinterest Boards |
+| **User** | Get, Get Lookups, Get Pinterest Boards |
 | **Auto-Schedule** | Delete, Get Pending, List, Set |
 | **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
 | **Brand** | Get by User, Search Keyword (X), Search Pages (Facebook/LinkedIn) |
@@ -95,4 +95,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 73 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret; usable from the HTTP Request node.
+- **0.1.0**: initial release. 76 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret; usable from the HTTP Request node.

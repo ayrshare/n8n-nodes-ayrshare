@@ -2,17 +2,17 @@
 
 ## 0.1.0
 
-Initial release: 73 operations across 17 resources.
+Initial release: 76 operations across 17 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Retry, Update
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Retry, Update
 - **History**: Get, Get by Platform, Get Many (date/status/limit filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
 - **Media**: Get Many, Get Metadata, Get Upload URL, Resize, Upload, Verify URL
 - **Profile**: Create, Delete, Generate JWT URL, Get Many, Unlink Social Network, Update
-- **User**: Get, Get Pinterest Boards
+- **User**: Get, Get Lookups, Get Pinterest Boards
 - **Auto-Schedule**: Delete, Get Pending, List, Set
 - **Automation**: Create, Delete, Get, Get Activity, Get Many, Update
 - **Brand**: Get by User, Search Keyword, Search Pages
