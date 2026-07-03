@@ -65,6 +65,30 @@ export const postDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Get Instagram Collaborators',
+				value: 'getInstagramCollaborators',
+				action: 'Get instagram collaborators',
+				description: 'Get the status of collaborator requests on an Instagram post',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/post/collaborators/{{$parameter.postId}}',
+					},
+				},
+			},
+			{
+				name: 'Get Reddit Flair',
+				value: 'getRedditFlair',
+				action: 'Get reddit flair',
+				description: 'Get the available flair of a subreddit for use in Reddit posts',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/post/redditFlair/{{$parameter.subreddit}}',
+					},
+				},
+			},
+			{
 				name: 'Retry',
 				value: 'retry',
 				action: 'Retry a failed post',
@@ -124,6 +148,62 @@ export const postDescription: INodeProperties[] = [
 				property: 'id',
 			},
 		},
+	},
+	{
+		displayName: 'Subreddit',
+		name: 'subreddit',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The name of the subreddit, without the r/ prefix',
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['getRedditFlair'],
+			},
+		},
+	},
+	{
+		displayName: 'Post ID',
+		name: 'postId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'The Ayrshare post ID, or a native Instagram post ID when "Search by Platform ID" is enabled',
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['getInstagramCollaborators'],
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['getInstagramCollaborators'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Search by Platform ID',
+				name: 'searchPlatformId',
+				type: 'boolean',
+				default: false,
+				description: 'Whether the Post ID is a native Instagram post ID instead of an Ayrshare post ID',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'searchPlatformId',
+					},
+				},
+			},
+		],
 	},
 	{
 		displayName: 'Post ID',

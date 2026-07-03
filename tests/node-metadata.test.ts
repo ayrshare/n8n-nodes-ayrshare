@@ -355,3 +355,17 @@ describe('credential Profile-Key precedence', () => {
 		expect(result.headers!['Profile-Key']).toBe('credential-profile');
 	});
 });
+
+describe('utils additions', () => {
+	it('user getLookups routes correctly', () => {
+		expect(routingOf('user', 'getLookups')).toMatchObject({ method: 'GET', url: '/user/lookups' });
+	});
+	it('post getRedditFlair and getInstagramCollaborators route correctly', () => {
+		expect(routingOf('post', 'getRedditFlair').url).toContain('/post/redditFlair/{{$parameter.subreddit}}');
+		expect(routingOf('post', 'getInstagramCollaborators').url).toContain('/post/collaborators/{{$parameter.postId}}');
+	});
+	it('user and post operations remain alphabetized', () => {
+		expectAlphabetized(operationsFor('user'));
+		expectAlphabetized(operationsFor('post'));
+	});
+});

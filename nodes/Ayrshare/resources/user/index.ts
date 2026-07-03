@@ -27,6 +27,18 @@ export const userDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Get Lookups',
+				value: 'getLookups',
+				action: 'Get user lookups',
+				description: 'Get the social network users looked up via analytics or history this month (Business plan)',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/user/lookups',
+					},
+				},
+			},
+			{
 				name: 'Get Pinterest Boards',
 				value: 'getPinterestBoards',
 				action: 'Get pinterest boards',
