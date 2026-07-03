@@ -161,7 +161,7 @@ export const automationDescription: INodeProperties[] = [
 			send: {
 				type: 'body',
 				property: 'triggers',
-				value: '={{ JSON.parse($value) }}',
+				value: '={{ typeof $value === "string" ? JSON.parse($value) : $value }}',
 			},
 		},
 	},
@@ -182,7 +182,7 @@ export const automationDescription: INodeProperties[] = [
 			send: {
 				type: 'body',
 				property: 'actions',
-				value: '={{ JSON.parse($value) }}',
+				value: '={{ typeof $value === "string" ? JSON.parse($value) : $value }}',
 			},
 		},
 	},

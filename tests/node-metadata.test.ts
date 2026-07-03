@@ -336,3 +336,22 @@ describe('brand getByUser query serialization', () => {
 		expect(f.routing?.send).toMatchObject({ type: 'query', property: 'platforms[]' });
 	});
 });
+
+describe('credential Profile-Key precedence', () => {
+	it('does not override an operation-set Profile-Key header (e.g. Profile Delete target)', async () => {
+		const cred = new AyrshareApi();
+		const result = await cred.authenticate(
+			{ apiKey: 'test-key', profileKey: 'credential-profile', xApiKey: '', xApiSecret: '' },
+			{ url: '/profiles', headers: { 'Profile-Key': 'operation-target-profile' } },
+		);
+		expect(result.headers!['Profile-Key']).toBe('operation-target-profile');
+	});
+	it('applies the credential Profile-Key when no operation header is set', async () => {
+		const cred = new AyrshareApi();
+		const result = await cred.authenticate(
+			{ apiKey: 'test-key', profileKey: 'credential-profile', xApiKey: '', xApiSecret: '' },
+			{ url: '/user' },
+		);
+		expect(result.headers!['Profile-Key']).toBe('credential-profile');
+	});
+});

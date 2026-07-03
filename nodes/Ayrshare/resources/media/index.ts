@@ -302,12 +302,12 @@ export const mediaDescription: INodeProperties[] = [
 				displayName: 'Mode',
 				name: 'mode',
 				type: 'options',
-				default: 'fit',
+				default: 'resize',
 				description: 'How the image is fitted to the target dimensions',
 				options: [
 					{ name: 'Blur', value: 'blur' },
-					{ name: 'Fit', value: 'fit' },
-					{ name: 'Zoom', value: 'zoom' },
+					{ name: 'Crop', value: 'crop' },
+					{ name: 'Resize', value: 'resize' },
 				],
 				routing: {
 					send: {

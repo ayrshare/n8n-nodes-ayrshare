@@ -80,7 +80,9 @@ export class AyrshareApi implements ICredentialType {
 			...(requestOptions.headers as Record<string, string>),
 			Authorization: `Bearer ${credentials.apiKey as string}`,
 		};
-		if (credentials.profileKey) {
+		// A Profile-Key set by an operation (e.g. Profile → Update/Delete/Unlink)
+		// takes precedence over the credential's own Profile Key.
+		if (credentials.profileKey && !headers['Profile-Key']) {
 			headers['Profile-Key'] = credentials.profileKey as string;
 		}
 		if (credentials.xApiKey) {
