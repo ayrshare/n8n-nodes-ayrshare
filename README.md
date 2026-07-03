@@ -66,6 +66,27 @@ The typical flow: a trigger (Schedule, Webhook, RSS, Google Sheets, etc.) produc
 
 For AI-agent workflows (drafting, validating, and publishing with an LLM in the loop), see the [Ayrshare MCP Server](https://www.ayrshare.com/docs/additional/mcp-action-server), which complements this node via n8n's built-in MCP Client Tool.
 
+## Development
+
+```bash
+npm install
+npm test        # vitest — routing/metadata invariants
+npm run lint    # n8n community lint preset (zero errors required)
+npm run build   # compiles to dist/
+```
+
+To try the node in a local n8n, `npm run dev` launches one with the node hot-loaded.
+If the n8n install step fails (standalone npm installs of n8n occasionally break on
+floating transitive dependencies), a reliable alternative is installing n8n with pnpm in
+a separate directory and starting it with `N8N_USER_FOLDER` pointing at a folder
+containing `.n8n/custom/node_modules/n8n-nodes-ayrshare` (this package's `package.json`
+plus its built `dist/`), or using the official n8n Docker image with that folder mounted
+at `/home/node/.n8n`.
+
+Conventions: one file per resource in `nodes/Ayrshare/resources/<resource>/`, declarative
+routing only (no runtime dependencies), operations and options alphabetized, every new
+operation gets a routing assertion in `tests/node-metadata.test.ts`.
+
 ## Resources
 
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
