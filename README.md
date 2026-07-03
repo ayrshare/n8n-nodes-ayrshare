@@ -18,11 +18,11 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-76 operations across 17 resources:
+77 operations across 17 resources:
 
 | Resource | Operations |
 |---|---|
-| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Retry, Update (scheduled posts) |
+| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update (scheduled posts) |
 | **History** | Get, Get by Platform, Get Many (with date/status/limit filters) |
 | **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
 | **Comment** | Create, Delete, Get Many, Reply |
@@ -107,4 +107,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 76 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret; usable from the HTTP Request node.
+- **0.1.0**: initial release. 77 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret; usable from the HTTP Request node.

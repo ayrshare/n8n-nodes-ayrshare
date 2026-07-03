@@ -89,6 +89,18 @@ export const postDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Get YouTube Categories',
+				value: 'getYouTubeCategories',
+				action: 'Get youtube categories',
+				description: 'Get the YouTube category IDs of a region, for use in YouTube post options',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/post/youTubeCategories/{{$parameter.region}}',
+					},
+				},
+			},
+			{
 				name: 'Retry',
 				value: 'retry',
 				action: 'Retry a failed post',
@@ -146,6 +158,20 @@ export const postDescription: INodeProperties[] = [
 			send: {
 				type: 'body',
 				property: 'id',
+			},
+		},
+	},
+	{
+		displayName: 'Region',
+		name: 'region',
+		type: 'string',
+		required: true,
+		default: 'US',
+		description: 'The two-letter region code, e.g. US or GB',
+		displayOptions: {
+			show: {
+				resource: ['post'],
+				operation: ['getYouTubeCategories'],
 			},
 		},
 	},
