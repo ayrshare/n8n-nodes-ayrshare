@@ -83,7 +83,7 @@ describe('post resource', () => {
 	it('routes create/delete/get/retry correctly', () => {
 		expect(routingOf('post', 'create')).toMatchObject({ method: 'POST', url: '/post' });
 		expect(routingOf('post', 'delete')).toMatchObject({ method: 'DELETE', url: '/post' });
-		expect(routingOf('post', 'get').url).toContain('/post/');
+		expect(routingOf('post', 'get').url).toContain('/post/{{$parameter.postId}}');
 		expect(routingOf('post', 'retry')).toMatchObject({ method: 'PUT', url: '/post/retry' });
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('post')));
@@ -322,6 +322,7 @@ describe('automation resource', () => {
 		expect(routingOf('automation', 'getActivity').url).toContain('/automations/{{$parameter.automationId}}/activity');
 		expect(routingOf('automation', 'getAll')).toMatchObject({ method: 'GET', url: '/automations' });
 		expect(routingOf('automation', 'update').method).toBe('PUT');
+		expect(routingOf('automation', 'update').url).toContain('/automations/{{$parameter.automationId}}');
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('automation')));
 });
@@ -367,5 +368,18 @@ describe('utils additions', () => {
 	it('user and post operations remain alphabetized', () => {
 		expectAlphabetized(operationsFor('user'));
 		expectAlphabetized(operationsFor('post'));
+	});
+});
+
+describe('credential Profile-Key precedence edge cases', () => {
+	it('does not substitute the credential profile when an operation resolves an empty Profile-Key', async () => {
+		const cred = new AyrshareApi();
+		const result = await cred.authenticate(
+			{ apiKey: 'test-key', profileKey: 'credential-profile', xApiKey: '', xApiSecret: '' },
+			// e.g. Profile → Delete whose Target Profile Key expression resolved to ''
+			{ url: '/profiles', headers: { 'Profile-Key': '' } },
+		);
+		// the empty value must pass through (API rejects it) — never the credential's profile
+		expect(result.headers!['Profile-Key']).toBe('');
 	});
 });
