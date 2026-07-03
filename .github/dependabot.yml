@@ -1,0 +1,41 @@
+# Dependabot version updates.
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+#
+# This package ships zero runtime dependencies (an n8n verified-node
+# requirement enforced by lint), so every npm update here is a
+# devDependency: toolchain (@n8n/node-cli, typescript, eslint, prettier),
+# test harness (vitest), and release tooling (release-it).
+#
+# Security-alert PRs are enabled separately (repo setting: Dependabot
+# security updates) and open immediately regardless of this schedule.
+
+version: 2
+updates:
+  # npm devDependencies — monthly, grouped, majors reviewed individually.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    groups:
+      development-minor-patch:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions used by ci.yml / publish.yml.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore(ci)"
