@@ -75,13 +75,25 @@ npm run lint    # n8n community lint preset (zero errors required)
 npm run build   # compiles to dist/
 ```
 
-To try the node in a local n8n, `npm run dev` launches one with the node hot-loaded.
-If the n8n install step fails (standalone npm installs of n8n occasionally break on
-floating transitive dependencies), a reliable alternative is installing n8n with pnpm in
-a separate directory and starting it with `N8N_USER_FOLDER` pointing at a folder
-containing `.n8n/custom/node_modules/n8n-nodes-ayrshare` (this package's `package.json`
-plus its built `dist/`), or using the official n8n Docker image with that folder mounted
-at `/home/node/.n8n`.
+To try the node in a local n8n (requires Docker):
+
+```bash
+npm run dev:docker   # builds, stages, and starts n8n at http://localhost:5678
+```
+
+See `docker-compose.dev.yml` for how the node is mounted into the container.
+After code changes, run it again (or `npm run build` and restart the container).
+Your local n8n account and credentials persist in a Docker volume between runs.
+
+Note: a locally mounted node registers as `CUSTOM.ayrshare`, whereas an
+installed package registers as `n8n-nodes-ayrshare.ayrshare`. Workflows exported
+from this dev instance therefore need the Ayrshare node re-selected when opened
+on an instance that installed the published package.
+
+Alternatively, `npm run dev` launches a standalone n8n with the node hot-loaded —
+but standalone npm installs of n8n occasionally break on floating transitive
+dependencies; the Docker route is immune to that, which is why it's the default
+recommendation here.
 
 Conventions: one file per resource in `nodes/Ayrshare/resources/<resource>/`, declarative
 routing only (no runtime dependencies), operations and options alphabetized, every new
