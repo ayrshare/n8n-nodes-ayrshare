@@ -96,7 +96,7 @@ export const postDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/post/youTubeCategories/{{$parameter.region}}',
+						url: '=/post/youtubeCategories/{{$parameter.region}}',
 					},
 				},
 			},

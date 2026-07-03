@@ -387,6 +387,6 @@ describe('credential Profile-Key precedence edge cases', () => {
 describe('post youtube categories', () => {
 	it('routes correctly', () => {
 		expect(routingOf('post', 'getYouTubeCategories').method).toBe('GET');
-		expect(routingOf('post', 'getYouTubeCategories').url).toContain('/post/youTubeCategories/{{$parameter.region}}');
+		expect(routingOf('post', 'getYouTubeCategories').url).toContain('/post/youtubeCategories/{{$parameter.region}}');
 	});
 });
