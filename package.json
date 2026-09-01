@@ -50,12 +50,12 @@
 		]
 	},
 	"devDependencies": {
-		"@n8n/node-cli": "^0.37.4",
+		"@n8n/node-cli": "^0.46.1",
 		"eslint": "9.39.4",
-		"prettier": "3.9.4",
+		"prettier": "3.9.6",
 		"release-it": "^20.2.1",
 		"typescript": "5.9.3",
-		"vitest": "^4.1.9"
+		"vitest": "^4.1.11"
 	},
 	"peerDependencies": {
 		"n8n-workflow": "*"
