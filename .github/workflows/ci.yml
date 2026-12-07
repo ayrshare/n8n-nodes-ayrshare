@@ -24,7 +24,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 'lts/*'
+          # .nvmrc pins Node 24, not 'lts/*': isolated-vm (a native addon pulled in
+          # by n8n-workflow) does not compile on Node 26, so npm ci fails there.
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
