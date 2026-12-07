@@ -52,6 +52,8 @@ export class AyrshareApi implements ICredentialType {
 			description:
 				'Your Ayrshare API key from Dashboard → Settings → API Key. Sent as "Authorization: Bearer &lt;key&gt;".',
 		},
+		// A Profile-Key lets a request act as that User Profile, so it stays masked.
+		// eslint-disable-next-line @n8n/community-nodes/credential-unnecessary-password
 		{
 			displayName: 'Profile Key',
 			name: 'profileKey',

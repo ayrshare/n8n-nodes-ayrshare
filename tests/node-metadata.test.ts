@@ -1,4 +1,3 @@
-/* eslint-disable @n8n/community-nodes/no-restricted-imports -- vitest is a devDependency-only test harness and is never shipped in the published package (files: ["dist"]) */
 import { describe, expect, it } from 'vitest';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
