@@ -152,7 +152,7 @@ describe('credential X BYO support', () => {
 	const authenticate = (fields: Record<string, string>, url = '/post') =>
 		new AyrshareApi().authenticate({ apiKey: 'test-key', profileKey: '', ...fields }, { url });
 
-	it('exposes optional X consumer key/secret fields', () => {
+	it('keeps the deprecated X API Key pair fields under their stored names', () => {
 		const cred = new AyrshareApi();
 		const names = cred.properties.map((p) => p.name);
 		expect(names).toContain('xApiKey');

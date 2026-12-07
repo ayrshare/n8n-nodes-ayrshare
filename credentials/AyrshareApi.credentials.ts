@@ -86,7 +86,7 @@ export class AyrshareApi implements ICredentialType {
 			typeOptions: { password: true },
 			default: '',
 			description:
-				'Deprecated. Works until January 31, 2027, when X turns off OAuth 1.0a, and only for X apps created before December 1, 2026. Use the Client ID and Client Secret instead. Your X app\'s API Key (Consumer Key), sent as the "X-Twitter-OAuth1-Api-Key" header. Set it with the API Secret or leave both empty: with only one set, every request fails with error 419. If both pairs are set, both are sent: X accounts linked with the Client ID and Secret use those, but X accounts still on this pair keep using it and do not move to OAuth 2.0. Clear this pair to move them. Brand → Search Keyword still needs this pair.',
+				'Deprecated. For posting, works until January 31, 2027, and only for X apps created before December 1, 2026. Use the Client ID and Client Secret instead. Your X app\'s API Key (Consumer Key), sent as the "X-Twitter-OAuth1-Api-Key" header. Set it with the API Secret or leave both empty: with only one set, every request fails with error 419. If both pairs are set, X accounts still on this pair keep using it and do not move to OAuth 2.0. Clear this pair to move them. Brand → Search Keyword still needs this pair.',
 		},
 		{
 			displayName: 'X/Twitter API Secret (Deprecated)',
@@ -95,7 +95,7 @@ export class AyrshareApi implements ICredentialType {
 			typeOptions: { password: true },
 			default: '',
 			description:
-				'Deprecated. Works until January 31, 2027, when X turns off OAuth 1.0a. Your X app\'s API Key Secret (Consumer Secret), sent as the "X-Twitter-OAuth1-Api-Secret" header. Set it with the API Key. See the API Key field for what happens when both pairs are set.',
+				'Deprecated. For posting, works until January 31, 2027, when X turns off OAuth 1.0a. Your X app\'s API Key Secret (Consumer Secret), sent as the "X-Twitter-OAuth1-Api-Secret" header. Set it with the API Key. See the API Key field for what happens when both pairs are set.',
 		},
 	];
 
