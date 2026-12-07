@@ -83,6 +83,9 @@ For AI-agent workflows (drafting, validating, and publishing with an LLM in the 
 
 ## Development
 
+Use Node 24 (see `.nvmrc`; run `nvm use` if you use nvm). On Node 26, `npm install` fails to
+compile `isolated-vm`, a native addon pulled in by `n8n-workflow`.
+
 ```bash
 npm install
 npm test        # vitest — routing/metadata invariants
