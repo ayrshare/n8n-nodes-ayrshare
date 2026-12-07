@@ -67,7 +67,6 @@ export class AyrshareApi implements ICredentialType {
 			displayName: 'X/Twitter Client ID',
 			name: 'xClientId',
 			type: 'string',
-			typeOptions: { password: true },
 			default: '',
 			description:
 				'Optional. Your X app\'s OAuth 2.0 Client ID, from Keys &amp; Tokens → OAuth 2.0 keys in the X Developer Console. X/Twitter operations need your own X app keys. Set both fields of a pair or neither: with only one set, every request fails with error 419, not only X ones. Sent as the "X-Twitter-OAuth2-Client-Id" header.',
@@ -127,8 +126,7 @@ export class AyrshareApi implements ICredentialType {
 		// the API compares them exactly, and a pasted secret often ends in whitespace.
 		for (const [field, header] of X_CREDENTIAL_HEADERS) {
 			const raw = credentials[field];
-			const value =
-				typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+			const value = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
 			if (value) {
 				headers[header] = value;
 			}

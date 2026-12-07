@@ -157,14 +157,16 @@ describe('credential X BYO support', () => {
 		expect(names).toContain('xApiKey');
 		expect(names).toContain('xApiSecret');
 	});
-	it('exposes optional, masked X OAuth 2.0 Client ID and Client Secret fields', () => {
+	it('exposes optional X OAuth 2.0 Client ID and Client Secret fields, with only the secret masked', () => {
 		for (const name of ['xClientId', 'xClientSecret']) {
 			const f = field(name);
 			expect(f.type).toBe('string');
 			expect(f.required).toBeFalsy();
 			expect(f.default).toBe('');
-			expect(f.typeOptions?.password).toBe(true);
 		}
+		// X shows the Client ID in every authorize URL, so it is not a secret.
+		expect(field('xClientId').typeOptions?.password).toBeFalsy();
+		expect(field('xClientSecret').typeOptions?.password).toBe(true);
 		expect(field('xClientId').description).toContain('X-Twitter-OAuth2-Client-Id');
 		expect(field('xClientSecret').description).toContain('X-Twitter-OAuth2-Client-Secret');
 	});
