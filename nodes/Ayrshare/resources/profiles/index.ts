@@ -46,7 +46,8 @@ export const profilesDescription: INodeProperties[] = [
 				name: 'Generate JWT URL',
 				value: 'generateJwtUrl',
 				action: 'Generate a social linking URL',
-				description: 'Generate a single sign-on URL a client opens to link their social accounts (Business plan)',
+				description:
+					'Generate a single sign-on URL a client opens to link their social accounts (Business plan). X links use the X keys set in the credential.',
 				routing: {
 					request: {
 						method: 'POST',

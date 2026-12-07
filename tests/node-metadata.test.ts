@@ -62,6 +62,8 @@ describe('node basics', () => {
 		expect(Object.keys(result.headers!)).not.toContain('Profile-Key');
 		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth1-Api-Key');
 		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth1-Api-Secret');
+		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth2-Client-Id');
+		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth2-Client-Secret');
 	});
 	it('authenticate sends optional headers when fields are set', async () => {
 		const cred = new AyrshareApi();
@@ -140,11 +142,150 @@ describe('profiles resource', () => {
 });
 
 describe('credential X BYO support', () => {
+	const X_HEADERS = [
+		'X-Twitter-OAuth1-Api-Key',
+		'X-Twitter-OAuth1-Api-Secret',
+		'X-Twitter-OAuth2-Client-Id',
+		'X-Twitter-OAuth2-Client-Secret',
+	];
+	const field = (name: string) => new AyrshareApi().properties.find((p) => p.name === name)!;
+	const authenticate = (fields: Record<string, string>, url = '/post') =>
+		new AyrshareApi().authenticate({ apiKey: 'test-key', profileKey: '', ...fields }, { url });
+
 	it('exposes optional X consumer key/secret fields', () => {
 		const cred = new AyrshareApi();
 		const names = cred.properties.map((p) => p.name);
 		expect(names).toContain('xApiKey');
 		expect(names).toContain('xApiSecret');
+	});
+	it('exposes optional, masked X OAuth 2.0 Client ID and Client Secret fields', () => {
+		for (const name of ['xClientId', 'xClientSecret']) {
+			const f = field(name);
+			expect(f.type).toBe('string');
+			expect(f.required).toBeFalsy();
+			expect(f.default).toBe('');
+			expect(f.typeOptions?.password).toBe(true);
+		}
+		expect(field('xClientId').description).toContain('X-Twitter-OAuth2-Client-Id');
+		expect(field('xClientSecret').description).toContain('X-Twitter-OAuth2-Client-Secret');
+	});
+	it('lists the OAuth 2.0 pair before the deprecated API Key pair', () => {
+		const names = new AyrshareApi().properties.map((p) => p.name);
+		expect(names.indexOf('xClientId')).toBeLessThan(names.indexOf('xApiKey'));
+		expect(names.indexOf('xClientSecret')).toBeLessThan(names.indexOf('xApiKey'));
+	});
+	it('marks the OAuth 1.0a API Key pair deprecated until X turns it off on January 31, 2027', () => {
+		for (const name of ['xApiKey', 'xApiSecret']) {
+			expect(field(name).displayName).toContain('Deprecated');
+			expect(field(name).description).toContain('January 31, 2027');
+		}
+	});
+	it('warns in the field help that half a pair fails every request', () => {
+		// The API checks X header pairs on every route, so half a pair fails non-X calls too.
+		expect(field('xClientId').description).toMatch(/every request fails with error 419/);
+		expect(field('xApiKey').description).toMatch(/every request fails with error 419/);
+	});
+	it('says in the field help what happens when both pairs are set', () => {
+		// Backend: an X account still on OAuth 1.0a keeps using the API Key pair and is
+		// not moved to OAuth 2.0 while a request carries that pair.
+		expect(field('xApiKey').description).toMatch(/both pairs/i);
+		expect(field('xApiKey').description).toMatch(/do not move to OAuth 2\.0/);
+	});
+	it('sends the OAuth 2.0 headers when the Client ID and Secret are set', async () => {
+		const result = await authenticate({ xClientId: 'cid-1', xClientSecret: 'csec-1' });
+		expect(result.headers).toEqual({
+			Authorization: 'Bearer test-key',
+			'X-Twitter-OAuth2-Client-Id': 'cid-1',
+			'X-Twitter-OAuth2-Client-Secret': 'csec-1',
+		});
+	});
+	it('never sends an empty or blank X header', async () => {
+		const result = await authenticate({
+			xApiKey: '',
+			xApiSecret: '   ',
+			xClientId: '',
+			xClientSecret: ' \t ',
+		});
+		for (const header of X_HEADERS) {
+			expect(Object.keys(result.headers!)).not.toContain(header);
+		}
+	});
+	it('omits the X headers when the X fields are missing from the credential data', async () => {
+		const result = await authenticate({});
+		for (const header of X_HEADERS) {
+			expect(Object.keys(result.headers!)).not.toContain(header);
+		}
+	});
+	it('sends a numeric X value as text rather than dropping it', async () => {
+		const result = await new AyrshareApi().authenticate(
+			{ apiKey: 'test-key', xClientId: 12345, xClientSecret: 'csec-1' },
+			{ url: '/post' },
+		);
+		expect(result.headers!['X-Twitter-OAuth2-Client-Id']).toBe('12345');
+	});
+	it('trims surrounding whitespace from pasted X values', async () => {
+		const result = await authenticate({ xClientId: ' cid-1\n', xClientSecret: '\tcsec-1 ' });
+		expect(result.headers!['X-Twitter-OAuth2-Client-Id']).toBe('cid-1');
+		expect(result.headers!['X-Twitter-OAuth2-Client-Secret']).toBe('csec-1');
+	});
+	it('sends half a pair as set, so the API can name the missing header', async () => {
+		const result = await authenticate({ xClientId: 'cid-1' });
+		expect(result.headers!['X-Twitter-OAuth2-Client-Id']).toBe('cid-1');
+		expect(Object.keys(result.headers!)).not.toContain('X-Twitter-OAuth2-Client-Secret');
+	});
+	it('sends both pairs when both are set, as the field help describes', async () => {
+		const result = await authenticate({
+			xApiKey: 'xk-1',
+			xApiSecret: 'xs-1',
+			xClientId: 'cid-1',
+			xClientSecret: 'csec-1',
+		});
+		expect(result.headers).toMatchObject({
+			'X-Twitter-OAuth1-Api-Key': 'xk-1',
+			'X-Twitter-OAuth1-Api-Secret': 'xs-1',
+			'X-Twitter-OAuth2-Client-Id': 'cid-1',
+			'X-Twitter-OAuth2-Client-Secret': 'csec-1',
+		});
+	});
+	it('keeps an operation-set Profile-Key ahead of the credential when X fields are set', async () => {
+		const result = await new AyrshareApi().authenticate(
+			{
+				apiKey: 'test-key',
+				profileKey: 'credential-profile',
+				xClientId: 'cid-1',
+				xClientSecret: 'csec-1',
+			},
+			{ url: '/profiles', headers: { 'Profile-Key': 'operation-target-profile' } },
+		);
+		expect(result.headers!['Profile-Key']).toBe('operation-target-profile');
+		expect(result.headers!['X-Twitter-OAuth2-Client-Id']).toBe('cid-1');
+	});
+});
+
+describe('profile generate JWT URL and X keys', () => {
+	const jwtFields = () =>
+		props.filter((p) =>
+			(p.displayOptions?.show?.operation as string[] | undefined)?.includes('generateJwtUrl'),
+		);
+
+	it('sends no X keys in the body, so they never clash with the credential headers (error 434)', () => {
+		const bodyProps = jwtFields()
+			.map((p) => p.routing?.send?.property)
+			.filter((p): p is string => typeof p === 'string');
+		expect(bodyProps).toEqual(expect.arrayContaining(['domain', 'privateKey', 'profileKey']));
+		for (const key of ['twitterApiKey', 'twitterApiSecret', 'twitterClientId', 'twitterClientSecret']) {
+			expect(bodyProps).not.toContain(key);
+		}
+	});
+	it('carries the credential X Client ID and Secret as headers on the generateJWT call', async () => {
+		const result = await new AyrshareApi().authenticate(
+			{ apiKey: 'test-key', profileKey: '', xClientId: 'cid-1', xClientSecret: 'csec-1' },
+			{ url: routingOf('profiles', 'generateJwtUrl').url, method: 'POST' },
+		);
+		expect(result.headers).toMatchObject({
+			'X-Twitter-OAuth2-Client-Id': 'cid-1',
+			'X-Twitter-OAuth2-Client-Secret': 'csec-1',
+		});
 	});
 });
 
