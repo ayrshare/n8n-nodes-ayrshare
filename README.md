@@ -54,7 +54,22 @@ You need an Ayrshare account and API key.
 
 **Acting on behalf of a client (Business plan):** set the optional **Profile Key** field in the credential to a User Profile's Profile-Key. All operations then target that profile. Leave it empty to act on the primary profile.
 
-**Posting to X/Twitter:** since March 31, 2026, X operations require your own X Developer App credentials. Set the optional **X/Twitter Consumer Key** and **X/Twitter Consumer Secret** fields in the credential; they are sent as the `X-Twitter-OAuth1-Api-Key` and `X-Twitter-OAuth1-Api-Secret` headers. See the [X/Twitter BYO keys guide](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys). Leave both empty if you don't target X.
+**Posting to X/Twitter:** X operations need your own X Developer App. Create it and copy its keys with the [X API setup guide](https://docs.ayrshare.com/x-api-setup), then fill in one pair of fields in the credential:
+
+| Credential fields | Header sent | Use |
+|---|---|---|
+| **X/Twitter Client ID**, **X/Twitter Client Secret** | `X-Twitter-OAuth2-Client-Id`, `X-Twitter-OAuth2-Client-Secret` | Your app's OAuth 2.0 Client ID and Client Secret. Use this pair. Apps created on or after December 1, 2026 can only use this one. |
+| **X/Twitter API Key (Deprecated)**, **X/Twitter API Secret (Deprecated)** | `X-Twitter-OAuth1-Api-Key`, `X-Twitter-OAuth1-Api-Secret` | The older OAuth 1.0a API Key (Consumer Key) and API Secret. Works until January 31, 2027, when X turns OAuth 1.0a off, and only for apps created before December 1, 2026. |
+
+Empty fields are never sent. Fill both fields of a pair or neither: with only one set, every request fails with error 419, not only X requests. Leave all four empty if you don't use X.
+
+If both pairs are set, both are sent. X accounts linked with the Client ID and Secret use them, but X accounts still on the API Key pair keep using it and do not move to OAuth 2.0.
+
+**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. Don't rotate the Client Secret after you switch: every X account would have to link X again. See [Move an Existing X App to OAuth 2.0](https://docs.ayrshare.com/x-api-setup#move-an-existing-x-app-to-oauth-20).
+
+**Keyword search:** **Brand → Search Keyword** still needs the API Key pair. After you move to OAuth 2.0, put that pair in a second Ayrshare credential and use it only on that node, so your other requests send just the OAuth 2.0 pair.
+
+**Linking URLs:** **Profile → Generate JWT URL** sends the credential's X keys as headers, which the API accepts in place of the `twitterClientId` and `twitterClientSecret` body fields. If you call `/profiles/generateJWT` from the HTTP Request node with X keys in the body (`twitterClientId` and `twitterClientSecret`, or `twitterApiKey` and `twitterApiSecret`), use a credential without X keys. The same pair in both the body and the headers is refused (error 434), and a Client ID and Secret in the headers win over an API Key pair in the body.
 
 ## Compatibility
 
@@ -107,4 +122,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 77 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter consumer key and secret; usable from the HTTP Request node.
+- **0.1.0**: initial release. 77 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until January 31, 2027); usable from the HTTP Request node.
