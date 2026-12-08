@@ -72,7 +72,7 @@ If both pairs are set, both are sent. X accounts linked with the Client ID and S
 **Linking URLs:** use **Profile → Create Link Session** to make the URL a client opens to link their social accounts. It returns a `url` and a `sessionId`. Use the `sessionId` with **Get Link Session** to see whether the client opened the URL, and with **Revoke Link Session** to stop a URL you sent to the wrong person. **Generate JWT URL** is deprecated but still works, and needs no private key.
 
 - The URL signs the client in, so treat it like a password. n8n saves it in the execution data of each run, so think about who can see your executions.
-- The **Target Profile Key** is sent as the `Profile-Key` header for that request, in place of the credential's Profile Key. It must be a User Profile's key: the key of the primary profile or of a team member fails with error 552.
+- The **Target Profile Key** is sent as the `Profile-Key` header for that request, in place of the credential's Profile Key. For Create Link Session it must be a User Profile's key: the key of the primary profile or of a team member fails with error 552. For Get and Revoke Link Session it is optional, because the session is found by its ID within your account.
 - Links use the credential's X keys, sent as headers. If you call `/profiles/link-sessions` or `/profiles/generateJWT` from the HTTP Request node with X keys in the body, use a credential without X keys: the same pair in both the body and the headers fails with error 434.
 - **Expires In** and **Connect Accounts Email** need the Max Pack.
 

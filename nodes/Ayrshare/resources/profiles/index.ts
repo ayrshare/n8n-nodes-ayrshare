@@ -1,6 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
-import { validateSessionId } from './linkSession';
+import { sendOptionalProfileKey, validateSessionId } from './linkSession';
 
 const showOnlyForProfiles = {
 	resource: ['profiles'],
@@ -88,13 +88,11 @@ export const profilesDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '=/profiles/link-sessions/{{encodeURIComponent(String($parameter.sessionId).trim())}}',
-						headers: {
-							'Profile-Key': '={{$parameter.targetProfileKey}}',
-						},
 					},
 					send: {
-						// stops a '..' ID from turning the path into /profiles
-						preSend: [validateSessionId],
+						// validateSessionId stops a '..' ID from turning the path into /profiles.
+						// The Profile-Key is optional here, so it is set only when filled in.
+						preSend: [validateSessionId, sendOptionalProfileKey],
 					},
 				},
 			},
@@ -120,13 +118,11 @@ export const profilesDescription: INodeProperties[] = [
 					request: {
 						method: 'DELETE',
 						url: '=/profiles/link-sessions/{{encodeURIComponent(String($parameter.sessionId).trim())}}',
-						headers: {
-							'Profile-Key': '={{$parameter.targetProfileKey}}',
-						},
 					},
 					send: {
-						// stops a '..' ID from turning the path into /profiles
-						preSend: [validateSessionId],
+						// validateSessionId stops a '..' ID from turning the path into /profiles.
+						// The Profile-Key is optional here, so it is set only when filled in.
+						preSend: [validateSessionId, sendOptionalProfileKey],
 					},
 				},
 			},
@@ -177,14 +173,24 @@ export const profilesDescription: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['profiles'],
-				operation: [
-					'createLinkSession',
-					'deleteProfile',
-					'getLinkSession',
-					'revokeLinkSession',
-					'unlinkSocial',
-					'update',
-				],
+				operation: ['createLinkSession', 'deleteProfile', 'unlinkSocial', 'update'],
+			},
+		},
+	},
+	{
+		displayName: 'Target Profile Key',
+		name: 'targetProfileKey',
+		type: 'string',
+		typeOptions: {
+			password: true,
+		},
+		default: '',
+		description:
+			"Optional. The session is found by its ID within your account. If set, sent as the Profile-Key header. If empty, the credential's Profile Key is used, or none.",
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['getLinkSession', 'revokeLinkSession'],
 			},
 		},
 	},
