@@ -18,7 +18,7 @@ export const mediaDescription: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				action: 'Get media in gallery',
+				action: 'Get many media files',
 				description: 'Get the media files in the profile\'s media gallery',
 				routing: {
 					request: {
