@@ -18,7 +18,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-77 operations across 17 resources:
+80 operations across 17 resources:
 
 | Resource | Operations |
 |---|---|
@@ -27,7 +27,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
 | **Comment** | Create, Delete, Get Many, Reply |
 | **Media** | Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Upload (Base64), Verify URL |
-| **Profile** | Create, Delete, Generate JWT URL, Get Many, Unlink Social Network, Update (Business plan) |
+| **Profile** | Create, Create Link Session, Delete, Generate JWT URL (Deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update (Business plan) |
 | **User** | Get, Get Lookups, Get Pinterest Boards |
 | **Auto-Schedule** | Delete, Get Pending, List, Set |
 | **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
@@ -69,7 +69,12 @@ If both pairs are set, both are sent. X accounts linked with the Client ID and S
 
 **Keyword search:** **Brand → Search Keyword** still needs the API Key pair. After you move to OAuth 2.0, put that pair in a second Ayrshare credential and use it only on that node, so your other requests send just the OAuth 2.0 pair.
 
-**Linking URLs:** **Profile → Generate JWT URL** sends the credential's X keys as headers. If you call `/profiles/generateJWT` from the HTTP Request node with X keys in the body, use a credential without X keys: the same pair in both the body and the headers fails with error 434.
+**Linking URLs:** use **Profile → Create Link Session** to make the URL a client opens to link their social accounts. It returns a `url` and a `sessionId`. Use the `sessionId` with **Get Link Session** to see whether the client opened the URL, and with **Revoke Link Session** to stop a URL you sent to the wrong person. **Generate JWT URL** is deprecated but still works, and needs no private key.
+
+- The URL signs the client in, so treat it like a password. n8n saves it in the execution data of each run, so think about who can see your executions.
+- The **Target Profile Key** is sent as the `Profile-Key` header for that request, in place of the credential's Profile Key.
+- Links use the credential's X keys, sent as headers. If you call `/profiles/link-sessions` or `/profiles/generateJWT` from the HTTP Request node with X keys in the body, use a credential without X keys: the same pair in both the body and the headers fails with error 434.
+- **Expires In** and **Connect Accounts Email** need the Max Pack.
 
 ## Compatibility
 
@@ -125,4 +130,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 77 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until January 31, 2027); usable from the HTTP Request node.
+- **0.1.0**: initial release. 80 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until January 31, 2027); usable from the HTTP Request node.

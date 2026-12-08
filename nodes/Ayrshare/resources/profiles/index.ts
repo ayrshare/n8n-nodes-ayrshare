@@ -28,6 +28,22 @@ export const profilesDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Create Link Session',
+				value: 'createLinkSession',
+				action: 'Create a social linking URL',
+				description:
+					'Create a URL a client opens to link their social accounts (Business plan). The URL signs the client in, so treat it like a password. X links use the X keys set in the credential.',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/profiles/link-sessions',
+						headers: {
+							'Profile-Key': '={{$parameter.targetProfileKey}}',
+						},
+					},
+				},
+			},
+			{
 				name: 'Delete',
 				value: 'deleteProfile',
 				action: 'Delete a user profile',
@@ -43,15 +59,37 @@ export const profilesDescription: INodeProperties[] = [
 				},
 			},
 			{
-				name: 'Generate JWT URL',
+				name: 'Generate JWT URL (Deprecated)',
 				value: 'generateJwtUrl',
-				action: 'Generate a social linking URL',
+				action: 'Generate a JWT social linking URL',
 				description:
-					'Generate a single sign-on URL a client opens to link their social accounts (Business plan). X links use the X keys set in the credential.',
+					'Deprecated: use Create Link Session instead. Generate a URL a client opens to link their social accounts (Business plan). The URL signs the client in, so treat it like a password.',
 				routing: {
 					request: {
 						method: 'POST',
 						url: '/profiles/generateJWT',
+						// The endpoint reads the profile from the body, but a Profile-Key
+						// header wins over it. Sending the same key as the header stops the
+						// credential's own Profile Key from making the link for another profile.
+						headers: {
+							'Profile-Key': '={{$parameter.profileKey}}',
+						},
+					},
+				},
+			},
+			{
+				name: 'Get Link Session',
+				value: 'getLinkSession',
+				action: 'Get a link session',
+				description:
+					'Check whether a client has opened a linking URL and which networks they linked (Business plan)',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '=/profiles/link-sessions/{{encodeURIComponent(String($parameter.sessionId).trim())}}',
+						headers: {
+							'Profile-Key': '={{$parameter.targetProfileKey}}',
+						},
 					},
 				},
 			},
@@ -64,6 +102,22 @@ export const profilesDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/profiles',
+					},
+				},
+			},
+			{
+				name: 'Revoke Link Session',
+				value: 'revokeLinkSession',
+				action: 'Revoke a link session',
+				description:
+					'Stop a linking URL from working before it expires (Business plan). Revoking it again also succeeds.',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '=/profiles/link-sessions/{{encodeURIComponent(String($parameter.sessionId).trim())}}',
+						headers: {
+							'Profile-Key': '={{$parameter.targetProfileKey}}',
+						},
 					},
 				},
 			},
@@ -109,11 +163,34 @@ export const profilesDescription: INodeProperties[] = [
 		},
 		required: true,
 		default: '',
-		description: 'The Profile-Key of the User Profile to act on',
+		description:
+			'The Profile-Key of the User Profile to act on. Sent as the Profile-Key header, in place of the Profile Key set in the credential.',
 		displayOptions: {
 			show: {
 				resource: ['profiles'],
-				operation: ['deleteProfile', 'unlinkSocial', 'update'],
+				operation: [
+					'createLinkSession',
+					'deleteProfile',
+					'getLinkSession',
+					'revokeLinkSession',
+					'unlinkSocial',
+					'update',
+				],
+			},
+		},
+	},
+	{
+		displayName: 'Session ID',
+		name: 'sessionId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'c7a2434e72e91bde27579efde0fd6dd0b74ceee29a471fd368407f273708c2e8',
+		description: 'The sessionId returned by Create Link Session',
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['getLinkSession', 'revokeLinkSession'],
 			},
 		},
 	},
@@ -246,49 +323,6 @@ export const profilesDescription: INodeProperties[] = [
 		},
 	},
 	{
-		displayName: 'Domain',
-		name: 'domain',
-		type: 'string',
-		required: true,
-		default: '',
-		description: 'Your domain code from the Ayrshare dashboard (Business plan SSO settings)',
-		displayOptions: {
-			show: {
-				resource: ['profiles'],
-				operation: ['generateJwtUrl'],
-			},
-		},
-		routing: {
-			send: {
-				type: 'body',
-				property: 'domain',
-			},
-		},
-	},
-	{
-		displayName: 'Private Key',
-		name: 'privateKey',
-		type: 'string',
-		typeOptions: {
-			password: true,
-		},
-		required: true,
-		default: '',
-		description: 'The RSA private key from the Ayrshare dashboard used to sign the JWT',
-		displayOptions: {
-			show: {
-				resource: ['profiles'],
-				operation: ['generateJwtUrl'],
-			},
-		},
-		routing: {
-			send: {
-				type: 'body',
-				property: 'privateKey',
-			},
-		},
-	},
-	{
 		displayName: 'Profile Key',
 		name: 'profileKey',
 		type: 'string',
@@ -297,7 +331,8 @@ export const profilesDescription: INodeProperties[] = [
 		},
 		required: true,
 		default: '',
-		description: 'The Profile-Key of the User Profile the client will link accounts for',
+		description:
+			'The Profile-Key of the User Profile the client will link accounts for. Sent in the body and as the Profile-Key header, in place of the Profile Key set in the credential.',
 		displayOptions: {
 			show: {
 				resource: ['profiles'],
@@ -310,5 +345,229 @@ export const profilesDescription: INodeProperties[] = [
 				property: 'profileKey',
 			},
 		},
+	},
+	{
+		displayName: 'Options',
+		name: 'linkOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['createLinkSession', 'generateJwtUrl'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Allowed Social Networks',
+				name: 'allowedSocial',
+				type: 'multiOptions',
+				default: [],
+				options: PLATFORM_OPTIONS,
+				description:
+					'The networks shown on the linking page, in place of those set on the Social Networks page of the dashboard',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'allowedSocial',
+					},
+				},
+			},
+			{
+				displayName: 'Domain',
+				name: 'domain',
+				type: 'string',
+				default: '',
+				description:
+					"Your linking domain, when your account has more than one. If not set, your account's own domain is used.",
+				routing: {
+					send: {
+						type: 'body',
+						property: 'domain',
+					},
+				},
+			},
+			{
+				displayName: 'Expires In (Minutes)',
+				name: 'expiresIn',
+				type: 'number',
+				typeOptions: {
+					minValue: 1,
+					maxValue: 2880,
+					numberPrecision: 0,
+				},
+				default: 60,
+				description:
+					'How long the URL works, from 1 to 2880 minutes (48 hours). If not set, it works for 5 minutes. Requires the Max Pack.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'expiresIn',
+					},
+				},
+			},
+			{
+				displayName: 'Instagram Link Method',
+				name: 'instagramLinkMethod',
+				type: 'options',
+				default: 'instagram',
+				options: [
+					{
+						name: 'Facebook Page',
+						value: 'facebook',
+						description: 'Link Instagram through a connected Facebook Page',
+					},
+					{
+						name: 'Instagram Login',
+						value: 'instagram',
+						description: 'Link Instagram directly, with no Facebook Page needed',
+					},
+				],
+				description:
+					'Which Instagram linking flow this URL uses, in place of the Instagram Login setting of your account',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'instagramLinkMethod',
+					},
+				},
+			},
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'options',
+				default: 'en',
+				options: [
+					{ name: 'Arabic', value: 'ar' },
+					{ name: 'Chinese (Simplified)', value: 'zh-CN' },
+					{ name: 'English', value: 'en' },
+					{ name: 'French', value: 'fr' },
+					{ name: 'German', value: 'de' },
+					{ name: 'Italian', value: 'it' },
+					{ name: 'Japanese', value: 'ja' },
+					{ name: 'Portuguese', value: 'pt' },
+					{ name: 'Spanish', value: 'es' },
+				],
+				description:
+					'The language of the linking screens, in place of the social linking language of your account',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'language',
+					},
+				},
+			},
+			{
+				displayName: 'Redirect URL',
+				name: 'redirect',
+				type: 'string',
+				default: '',
+				placeholder: 'https://example.com/linked',
+				description:
+					'The URL to open when the client clicks Done or the logo on the linking page. Add origin=true to its query to redirect the window that opened the page.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'redirect',
+					},
+				},
+			},
+		],
+	},
+	{
+		displayName: 'Connect Accounts Email',
+		name: 'connectAccountsEmail',
+		type: 'fixedCollection',
+		placeholder: 'Add Email',
+		default: {},
+		description:
+			'Have Ayrshare email the URL to the client (Max Pack). If the email fails, you still get the URL, with emailSent false and an emailError.',
+		displayOptions: {
+			show: {
+				resource: ['profiles'],
+				operation: ['createLinkSession', 'generateJwtUrl'],
+			},
+		},
+		options: [
+			{
+				name: 'details',
+				displayName: 'Email',
+				values: [
+					{
+						displayName: 'Client Email',
+						name: 'to',
+						type: 'string',
+						placeholder: 'name@email.com',
+						required: true,
+						default: '',
+						description: 'The email address of the client',
+						routing: {
+							send: {
+								type: 'body',
+								property: 'email.to',
+							},
+						},
+					},
+					{
+						displayName: 'Company',
+						name: 'company',
+						type: 'string',
+						required: true,
+						default: '',
+						description: 'Your company name, shown in the email',
+						routing: {
+							send: {
+								type: 'body',
+								property: 'email.company',
+							},
+						},
+					},
+					{
+						displayName: 'Contact Email',
+						name: 'contactEmail',
+						type: 'string',
+						placeholder: 'name@email.com',
+						required: true,
+						default: '',
+						description: 'The email address the client can contact you at',
+						routing: {
+							send: {
+								type: 'body',
+								property: 'email.contactEmail',
+							},
+						},
+					},
+					{
+						displayName: 'Privacy Policy URL',
+						name: 'privacyUrl',
+						type: 'string',
+						required: true,
+						default: '',
+						description: 'The URL of your privacy policy',
+						routing: {
+							send: {
+								type: 'body',
+								property: 'email.privacyUrl',
+							},
+						},
+					},
+					{
+						displayName: 'Terms URL',
+						name: 'termsUrl',
+						type: 'string',
+						required: true,
+						default: '',
+						description: 'The URL of your terms of service',
+						routing: {
+							send: {
+								type: 'body',
+								property: 'email.termsUrl',
+							},
+						},
+					},
+				],
+			},
+		],
 	},
 ];

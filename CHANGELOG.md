@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Initial release: 77 operations across 17 resources.
+Initial release: 80 operations across 17 resources.
 
 ### Resources
 
@@ -11,7 +11,7 @@ Initial release: 77 operations across 17 resources.
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
 - **Media**: Get Many, Get Metadata, Get Upload URL, Resize, Upload, Verify URL
-- **Profile**: Create, Delete, Generate JWT URL, Get Many, Unlink Social Network, Update
+- **Profile**: Create, Create Link Session, Delete, Generate JWT URL (deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update
 - **User**: Get, Get Lookups, Get Pinterest Boards
 - **Auto-Schedule**: Delete, Get Pending, List, Set
 - **Automation**: Create, Delete, Get, Get Activity, Get Many, Update
