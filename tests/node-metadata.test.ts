@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
-import type { INodeProperties, INodePropertyCollection, INodePropertyOptions } from 'n8n-workflow';
+import { SESSION_ID_PATTERN, validateSessionId } from '../nodes/Ayrshare/resources/profiles/linkSession';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyCollection,
+	INodePropertyOptions,
+} from 'n8n-workflow';
 
 const node = new Ayrshare();
 const props = node.description.properties;
@@ -694,5 +701,48 @@ describe('operation count', () => {
 		const ops = props.filter((p) => p.name === 'operation');
 		expect(ops).toHaveLength(17);
 		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(80);
+	});
+});
+
+describe('link session ID check', () => {
+	const VALID = 'c7a2434e72e91bde27579efde0fd6dd0b74ceee29a471fd368407f273708c2e8';
+	const run = (sessionId: unknown) => {
+		const ctx = {
+			getNodeParameter: (name: string) => (name === 'sessionId' ? sessionId : undefined),
+			getNode: () => ({ name: 'Ayrshare', type: 'n8n-nodes-ayrshare.ayrshare', typeVersion: 1 }),
+		} as unknown as IExecuteSingleFunctions;
+		const options: IHttpRequestOptions = { url: '/profiles/link-sessions/x', method: 'DELETE' };
+		return validateSessionId.call(ctx, options);
+	};
+
+	it('runs before both get and revoke are sent', () => {
+		for (const value of ['getLinkSession', 'revokeLinkSession']) {
+			const opt = operationsFor('profiles').find((o) => o.value === value) as INodePropertyOptions & {
+				routing: { send?: { preSend?: unknown[] } };
+			};
+			expect(opt.routing.send?.preSend).toContain(validateSessionId);
+		}
+	});
+	it('accepts a session ID as the API returns it, and trims a pasted one', async () => {
+		const options = await run(VALID);
+		expect(options.url).toBe('/profiles/link-sessions/x');
+		await expect(run(`  ${VALID}\n`)).resolves.toBeDefined();
+	});
+	it('rejects dot segments, which would turn a revoke into DELETE /profiles', async () => {
+		// new URL() resolves these to /api/profiles/ or /api/profiles/link-sessions/
+		for (const bad of ['..', ' .. ', '.', '%2e%2e', '../..']) {
+			await expect(run(bad)).rejects.toThrow('Session ID is not valid');
+		}
+		expect(new URL(`https://api.ayrshare.com/api/profiles/link-sessions/${encodeURIComponent('..')}`).pathname).toBe(
+			'/api/profiles/',
+		);
+	});
+	it('rejects empty, wrong-length, non-hex, uppercase and non-string IDs', async () => {
+		for (const bad of ['', '   ', VALID.slice(1), `${VALID}0`, VALID.replace('c', 'g'), VALID.toUpperCase(), `${VALID}/x`, 123, undefined]) {
+			await expect(run(bad)).rejects.toThrow('Session ID is not valid');
+		}
+	});
+	it('uses the same pattern as the API', () => {
+		expect(SESSION_ID_PATTERN.source).toBe('^[0-9a-f]{64}$');
 	});
 });

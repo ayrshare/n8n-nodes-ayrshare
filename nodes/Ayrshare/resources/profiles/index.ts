@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
+import { validateSessionId } from './linkSession';
 
 const showOnlyForProfiles = {
 	resource: ['profiles'],
@@ -91,6 +92,10 @@ export const profilesDescription: INodeProperties[] = [
 							'Profile-Key': '={{$parameter.targetProfileKey}}',
 						},
 					},
+					send: {
+						// stops a '..' ID from turning the path into /profiles
+						preSend: [validateSessionId],
+					},
 				},
 			},
 			{
@@ -118,6 +123,10 @@ export const profilesDescription: INodeProperties[] = [
 						headers: {
 							'Profile-Key': '={{$parameter.targetProfileKey}}',
 						},
+					},
+					send: {
+						// stops a '..' ID from turning the path into /profiles
+						preSend: [validateSessionId],
 					},
 				},
 			},
@@ -186,7 +195,7 @@ export const profilesDescription: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'c7a2434e72e91bde27579efde0fd6dd0b74ceee29a471fd368407f273708c2e8',
-		description: 'The sessionId returned by Create Link Session',
+		description: 'The sessionId returned by Create Link Session: 64 characters, 0-9 and a-f',
 		displayOptions: {
 			show: {
 				resource: ['profiles'],
