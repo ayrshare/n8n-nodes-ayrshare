@@ -42,7 +42,7 @@ export const commentsDescription: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				action: 'Get comments on a post',
+				action: 'Get many comments on a post',
 				description: 'Get the comments on a post by its Ayrshare post ID',
 				routing: {
 					request: {

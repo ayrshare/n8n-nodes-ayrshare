@@ -35,7 +35,7 @@ export const messageDescription: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				action: 'Get direct messages',
+				action: 'Get many direct messages',
 				description: 'Get the direct-message conversations and messages of a platform',
 				routing: {
 					request: {
