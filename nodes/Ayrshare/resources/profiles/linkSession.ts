@@ -40,7 +40,8 @@ export async function sendOptionalProfileKey(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const raw = this.getNodeParameter('targetProfileKey', '');
-	const profileKey = typeof raw === 'string' ? raw.trim() : '';
+	// null and undefined count as blank; any other value is sent as text, as before
+	const profileKey = raw === undefined || raw === null ? '' : String(raw).trim();
 	if (profileKey) {
 		requestOptions.headers = { ...requestOptions.headers, 'Profile-Key': profileKey };
 	}

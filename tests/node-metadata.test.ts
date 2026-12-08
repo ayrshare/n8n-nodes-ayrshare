@@ -793,14 +793,18 @@ describe('optional Profile-Key on get and revoke', () => {
 		const result = await run('  operation-profile \n', 'credential-profile');
 		expect(result.headers!['Profile-Key']).toBe('operation-profile');
 	});
+	it('sends a non-text expression result as text, as a static header did', async () => {
+		const result = await run(12345, 'credential-profile');
+		expect(result.headers!['Profile-Key']).toBe('12345');
+	});
 	it('falls back to the credential key when the field is blank', async () => {
-		for (const blank of ['', '   ', undefined]) {
+		for (const blank of ['', '   ', undefined, null]) {
 			const result = await run(blank, 'credential-profile');
 			expect(result.headers!['Profile-Key']).toBe('credential-profile');
 		}
 	});
 	it('sends no Profile-Key at all when both are blank, never an empty or "undefined" one', async () => {
-		for (const blank of ['', '   ', undefined]) {
+		for (const blank of ['', '   ', undefined, null]) {
 			const result = await run(blank, '');
 			expect(Object.keys(result.headers!)).not.toContain('Profile-Key');
 			expect(result.headers!.Authorization).toBe('Bearer test-key');
