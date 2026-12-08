@@ -44,6 +44,8 @@ function bodyPropsFor(operation: string, resource = 'profiles'): string[] {
 				walk(item.values);
 				continue;
 			}
+			const onlyFor = item.displayOptions?.show?.['/operation'] as string[] | undefined;
+			if (onlyFor && !onlyFor.includes(operation)) continue;
 			if (item.routing?.send?.type === 'body' && typeof item.routing.send.property === 'string') {
 				out.push(item.routing.send.property);
 			}
@@ -595,7 +597,6 @@ describe('profile link sessions', () => {
 		expect(bodyPropsFor('createLinkSession').sort()).toEqual(
 			[
 				'allowedSocial',
-				'domain',
 				'email.company',
 				'email.contactEmail',
 				'email.privacyUrl',
@@ -633,6 +634,10 @@ describe('profile link sessions', () => {
 		expect(options.type).toBe('collection');
 		expect(options.default).toEqual({});
 		expectAlphabetized(options.options as INodeProperties[]);
+	});
+	it('offers Domain only on Generate JWT URL, because the link-sessions endpoint does not use it', () => {
+		expect(bodyPropsFor('createLinkSession')).not.toContain('domain');
+		expect(bodyPropsFor('generateJwtUrl')).toContain('domain');
 	});
 	it('keeps expiresIn inside the API range of 1 to 2880 whole minutes', () => {
 		const expires = (field('createLinkSession', 'linkOptions').options as INodeProperties[]).find(

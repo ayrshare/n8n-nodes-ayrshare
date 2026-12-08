@@ -380,7 +380,12 @@ export const profilesDescription: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description:
-					"Your linking domain, when your account has more than one. If not set, your account's own domain is used.",
+					"Your linking domain, when your account has more than one. Leave this option out to use your account's own domain. Generate JWT URL only: Create Link Session does not use it yet.",
+				displayOptions: {
+					show: {
+						'/operation': ['generateJwtUrl'],
+					},
+				},
 				routing: {
 					send: {
 						type: 'body',
@@ -399,7 +404,7 @@ export const profilesDescription: INodeProperties[] = [
 				},
 				default: 60,
 				description:
-					'How long the URL works, from 1 to 2880 minutes (48 hours). If not set, it works for 5 minutes. Requires the Max Pack.',
+					'How long the URL works, from 1 to 2880 minutes (48 hours). If not set, the default for your account is used, usually 5 minutes. Requires the Max Pack.',
 				routing: {
 					send: {
 						type: 'body',
@@ -425,7 +430,7 @@ export const profilesDescription: INodeProperties[] = [
 					},
 				],
 				description:
-					'Which Instagram linking flow this URL uses, in place of the Instagram Login setting of your account',
+					'Which Instagram linking flow this URL uses, in place of the Instagram Login setting of your account. If this override is not enabled for your account, the account setting is used.',
 				routing: {
 					send: {
 						type: 'body',
