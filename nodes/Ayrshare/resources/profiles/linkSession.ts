@@ -28,3 +28,22 @@ export async function validateSessionId(
 	}
 	return requestOptions;
 }
+
+/**
+ * Sets the Profile-Key header from the optional Target Profile Key on Get and
+ * Revoke Link Session. The API finds a session by its ID within the account, so
+ * no profile is needed. A blank field adds no header, which leaves the
+ * credential's own Profile Key (or none) in place, and never sends an empty value.
+ */
+export async function sendOptionalProfileKey(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const raw = this.getNodeParameter('targetProfileKey', '');
+	// null and undefined count as blank; any other value is sent as text, as before
+	const profileKey = raw === undefined || raw === null ? '' : String(raw).trim();
+	if (profileKey) {
+		requestOptions.headers = { ...requestOptions.headers, 'Profile-Key': profileKey };
+	}
+	return requestOptions;
+}

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
-import { SESSION_ID_PATTERN, validateSessionId } from '../nodes/Ayrshare/resources/profiles/linkSession';
+import {
+	SESSION_ID_PATTERN,
+	sendOptionalProfileKey,
+	validateSessionId,
+} from '../nodes/Ayrshare/resources/profiles/linkSession';
 import type {
 	IExecuteSingleFunctions,
 	IHttpRequestOptions,
@@ -587,11 +591,34 @@ describe('profile link sessions', () => {
 			);
 		}
 	});
-	it('sends the target profile as the Profile-Key header, never in the body', () => {
-		for (const value of ['createLinkSession', 'getLinkSession', 'revokeLinkSession']) {
-			expect(op(value).routing.request.headers?.['Profile-Key']).toBe('={{$parameter.targetProfileKey}}');
-			expect(field(value, 'targetProfileKey')).toMatchObject({ required: true, typeOptions: { password: true } });
+	it('create sends the required target profile as the Profile-Key header, never in the body', () => {
+		expect(op('createLinkSession').routing.request.headers?.['Profile-Key']).toBe('={{$parameter.targetProfileKey}}');
+		expect(field('createLinkSession', 'targetProfileKey')).toMatchObject({
+			required: true,
+			typeOptions: { password: true },
+		});
+		expect(bodyPropsFor('createLinkSession')).not.toContain('profileKey');
+	});
+	it('get and revoke take an optional profile key, set only when filled in', () => {
+		for (const value of ['getLinkSession', 'revokeLinkSession']) {
+			const keyFields = fieldsFor('profiles', value).filter((p) => p.name === 'targetProfileKey');
+			expect(keyFields).toHaveLength(1);
+			expect(keyFields[0].required).toBeFalsy();
+			expect(keyFields[0].typeOptions).toMatchObject({ password: true });
+			// no static header: an empty field must not send an empty Profile-Key
+			expect(op(value).routing.request.headers?.['Profile-Key']).toBeUndefined();
+			expect((op(value).routing as { send?: { preSend?: unknown[] } }).send?.preSend).toContain(
+				sendOptionalProfileKey,
+			);
 			expect(bodyPropsFor(value)).not.toContain('profileKey');
+		}
+	});
+	it('the required key field is never shown on get or revoke', () => {
+		for (const value of ['getLinkSession', 'revokeLinkSession']) {
+			expect(fieldsFor('profiles', value).some((p) => p.name === 'targetProfileKey' && p.required)).toBe(false);
+		}
+		for (const value of ['createLinkSession', 'deleteProfile', 'unlinkSocial', 'update']) {
+			expect(field(value, 'targetProfileKey').required).toBe(true);
 		}
 	});
 	it('get and revoke require a session ID and send no body', () => {
@@ -744,5 +771,43 @@ describe('link session ID check', () => {
 	});
 	it('uses the same pattern as the API', () => {
 		expect(SESSION_ID_PATTERN.source).toBe('^[0-9a-f]{64}$');
+	});
+});
+
+describe('optional Profile-Key on get and revoke', () => {
+	const run = async (targetProfileKey: unknown, credentialProfileKey = '') => {
+		const ctx = {
+			getNodeParameter: (name: string, fallback?: unknown) =>
+				name === 'targetProfileKey' ? targetProfileKey : fallback,
+		} as unknown as IExecuteSingleFunctions;
+		const sent = await sendOptionalProfileKey.call(ctx, {
+			url: '/profiles/link-sessions/x',
+			method: 'GET',
+			headers: { Accept: 'application/json' },
+		});
+		// then the credential runs, as n8n does after preSend
+		return new AyrshareApi().authenticate({ apiKey: 'test-key', profileKey: credentialProfileKey }, sent);
+	};
+
+	it('sends a filled-in key, trimmed, ahead of the credential key', async () => {
+		const result = await run('  operation-profile \n', 'credential-profile');
+		expect(result.headers!['Profile-Key']).toBe('operation-profile');
+	});
+	it('sends a non-text expression result as text, as a static header did', async () => {
+		const result = await run(12345, 'credential-profile');
+		expect(result.headers!['Profile-Key']).toBe('12345');
+	});
+	it('falls back to the credential key when the field is blank', async () => {
+		for (const blank of ['', '   ', undefined, null]) {
+			const result = await run(blank, 'credential-profile');
+			expect(result.headers!['Profile-Key']).toBe('credential-profile');
+		}
+	});
+	it('sends no Profile-Key at all when both are blank, never an empty or "undefined" one', async () => {
+		for (const blank of ['', '   ', undefined, null]) {
+			const result = await run(blank, '');
+			expect(Object.keys(result.headers!)).not.toContain('Profile-Key');
+			expect(result.headers!.Authorization).toBe('Bearer test-key');
+		}
 	});
 });
