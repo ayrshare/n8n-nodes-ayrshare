@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
-import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
+import { SESSION_ID_PATTERN, validateSessionId } from '../nodes/Ayrshare/resources/profiles/linkSession';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyCollection,
+	INodePropertyOptions,
+} from 'n8n-workflow';
 
 const node = new Ayrshare();
 const props = node.description.properties;
@@ -24,6 +31,38 @@ function routingOf(resource: string, operation: string) {
 	const opt = operationsFor(resource).find((o) => o.value === operation)!;
 	return (opt as INodePropertyOptions & { routing: { request: { method: string; url: string } } })
 		.routing.request;
+}
+
+function fieldsFor(resource: string, operation: string): INodeProperties[] {
+	return props.filter(
+		(p) =>
+			(p.displayOptions?.show?.resource as string[] | undefined)?.includes(resource) &&
+			(p.displayOptions?.show?.operation as string[] | undefined)?.includes(operation),
+	);
+}
+
+// Every body property an operation can send, including those inside collections
+// and fixed collections, the way n8n's declarative routing walks them.
+function bodyPropsFor(operation: string, resource = 'profiles'): string[] {
+	const out: string[] = [];
+	const walk = (list: Array<INodeProperties | INodePropertyCollection>) => {
+		for (const item of list) {
+			if ('values' in item) {
+				walk(item.values);
+				continue;
+			}
+			const onlyFor = item.displayOptions?.show?.['/operation'] as string[] | undefined;
+			if (onlyFor && !onlyFor.includes(operation)) continue;
+			if (item.routing?.send?.type === 'body' && typeof item.routing.send.property === 'string') {
+				out.push(item.routing.send.property);
+			}
+			if (item.options && (item.type === 'collection' || item.type === 'fixedCollection')) {
+				walk(item.options as Array<INodeProperties | INodePropertyCollection>);
+			}
+		}
+	};
+	walk(fieldsFor(resource, operation));
+	return out;
 }
 
 export function expectAlphabetized(options: INodePropertyOptions[] | INodeProperties[]) {
@@ -264,16 +303,9 @@ describe('credential X BYO support', () => {
 });
 
 describe('profile generate JWT URL and X keys', () => {
-	const jwtFields = () =>
-		props.filter((p) =>
-			(p.displayOptions?.show?.operation as string[] | undefined)?.includes('generateJwtUrl'),
-		);
-
 	it('sends no X keys in the body, so they never clash with the credential headers (error 434)', () => {
-		const bodyProps = jwtFields()
-			.map((p) => p.routing?.send?.property)
-			.filter((p): p is string => typeof p === 'string');
-		expect(bodyProps).toEqual(expect.arrayContaining(['domain', 'privateKey', 'profileKey']));
+		const bodyProps = bodyPropsFor('generateJwtUrl');
+		expect(bodyProps).toEqual(expect.arrayContaining(['profileKey', 'domain']));
 		for (const key of ['twitterApiKey', 'twitterApiSecret', 'twitterClientId', 'twitterClientSecret']) {
 			expect(bodyProps).not.toContain(key);
 		}
@@ -530,5 +562,187 @@ describe('post youtube categories', () => {
 	it('routes correctly', () => {
 		expect(routingOf('post', 'getYouTubeCategories').method).toBe('GET');
 		expect(routingOf('post', 'getYouTubeCategories').url).toContain('/post/youtubeCategories/{{$parameter.region}}');
+	});
+});
+
+describe('profile link sessions', () => {
+	type RoutedOption = INodePropertyOptions & {
+		routing: { request: { method: string; url: string; headers?: Record<string, string> } };
+	};
+	const op = (value: string) => operationsFor('profiles').find((o) => o.value === value) as RoutedOption;
+	const field = (operation: string, name: string) =>
+		fieldsFor('profiles', operation).find((p) => p.name === name)!;
+
+	it('routes create, get and revoke to the link-sessions endpoints', () => {
+		expect(routingOf('profiles', 'createLinkSession')).toMatchObject({
+			method: 'POST',
+			url: '/profiles/link-sessions',
+		});
+		expect(routingOf('profiles', 'getLinkSession').method).toBe('GET');
+		expect(routingOf('profiles', 'revokeLinkSession').method).toBe('DELETE');
+		for (const value of ['getLinkSession', 'revokeLinkSession']) {
+			// encoded and trimmed, so a pasted ID cannot change the path
+			expect(routingOf('profiles', value).url).toBe(
+				'=/profiles/link-sessions/{{encodeURIComponent(String($parameter.sessionId).trim())}}',
+			);
+		}
+	});
+	it('sends the target profile as the Profile-Key header, never in the body', () => {
+		for (const value of ['createLinkSession', 'getLinkSession', 'revokeLinkSession']) {
+			expect(op(value).routing.request.headers?.['Profile-Key']).toBe('={{$parameter.targetProfileKey}}');
+			expect(field(value, 'targetProfileKey')).toMatchObject({ required: true, typeOptions: { password: true } });
+			expect(bodyPropsFor(value)).not.toContain('profileKey');
+		}
+	});
+	it('get and revoke require a session ID and send no body', () => {
+		for (const value of ['getLinkSession', 'revokeLinkSession']) {
+			expect(field(value, 'sessionId')).toMatchObject({ required: true, type: 'string' });
+			expect(bodyPropsFor(value)).toEqual([]);
+		}
+	});
+	it('create sends only documented grid-mode body parameters', () => {
+		expect(bodyPropsFor('createLinkSession').sort()).toEqual(
+			[
+				'allowedSocial',
+				'email.company',
+				'email.contactEmail',
+				'email.privacyUrl',
+				'email.termsUrl',
+				'email.to',
+				'expiresIn',
+				'instagramLinkMethod',
+				'language',
+				'redirect',
+			].sort(),
+		);
+	});
+	it('never offers connect mode, logout, a private key or X keys in the body', () => {
+		for (const value of ['createLinkSession', 'generateJwtUrl']) {
+			const body = bodyPropsFor(value);
+			for (const key of [
+				'mode',
+				'network',
+				'origin',
+				'logout',
+				'privateKey',
+				'base64',
+				'verify',
+				'twitterApiKey',
+				'twitterApiSecret',
+				'twitterClientId',
+				'twitterClientSecret',
+			]) {
+				expect(body).not.toContain(key);
+			}
+		}
+	});
+	it('every option is optional, so nothing is sent unless the user adds it', () => {
+		const options = field('createLinkSession', 'linkOptions');
+		expect(options.type).toBe('collection');
+		expect(options.default).toEqual({});
+		expectAlphabetized(options.options as INodeProperties[]);
+	});
+	it('offers Domain only on Generate JWT URL, because the link-sessions endpoint does not use it', () => {
+		expect(bodyPropsFor('createLinkSession')).not.toContain('domain');
+		expect(bodyPropsFor('generateJwtUrl')).toContain('domain');
+	});
+	it('keeps expiresIn inside the API range of 1 to 2880 whole minutes', () => {
+		const expires = (field('createLinkSession', 'linkOptions').options as INodeProperties[]).find(
+			(o) => o.name === 'expiresIn',
+		)!;
+		expect(expires.typeOptions).toMatchObject({ minValue: 1, maxValue: 2880, numberPrecision: 0 });
+	});
+	it('offers exactly the documented languages and Instagram link methods', () => {
+		const opts = field('createLinkSession', 'linkOptions').options as INodeProperties[];
+		const values = (name: string) =>
+			((opts.find((o) => o.name === name)!.options as INodePropertyOptions[]) ?? []).map((o) => o.value);
+		expect(values('language').sort()).toEqual(['ar', 'de', 'en', 'es', 'fr', 'it', 'ja', 'pt', 'zh-CN'].sort());
+		expect(values('instagramLinkMethod').sort()).toEqual(['facebook', 'instagram']);
+	});
+	it('requires every Connect Accounts Email field, as the API does', () => {
+		const email = field('createLinkSession', 'connectAccountsEmail');
+		const values = (email.options as INodePropertyCollection[])[0].values;
+		expect(values.map((v) => v.name).sort()).toEqual(
+			['company', 'contactEmail', 'privacyUrl', 'termsUrl', 'to'].sort(),
+		);
+		for (const v of values) expect(v.required).toBe(true);
+	});
+	it('operations stay alphabetized', () => expectAlphabetized(operationsFor('profiles')));
+});
+
+describe('profile generate JWT URL (deprecated)', () => {
+	const op = operationsFor('profiles').find((o) => o.value === 'generateJwtUrl') as INodePropertyOptions & {
+		routing: { request: { headers?: Record<string, string> } };
+	};
+
+	it('is labelled deprecated and points to Create Link Session', () => {
+		expect(op.name).toContain('(Deprecated)');
+		expect(op.description).toContain('Create Link Session');
+	});
+	it('sends the profile as the Profile-Key header too, so the credential profile cannot win', async () => {
+		expect(op.routing.request.headers?.['Profile-Key']).toBe('={{$parameter.profileKey}}');
+		// with the header resolved, the credential keeps the operation's profile
+		const result = await new AyrshareApi().authenticate(
+			{ apiKey: 'test-key', profileKey: 'credential-profile' },
+			{ url: '/profiles/generateJWT', method: 'POST', headers: { 'Profile-Key': 'linked-profile' } },
+		);
+		expect(result.headers!['Profile-Key']).toBe('linked-profile');
+	});
+	it('no longer asks for the private key, and domain is optional', () => {
+		const names = fieldsFor('profiles', 'generateJwtUrl').map((p) => p.name);
+		expect(names).not.toContain('privateKey');
+		expect(names).not.toContain('domain');
+		expect(bodyPropsFor('generateJwtUrl')).toContain('domain');
+	});
+});
+
+describe('operation count', () => {
+	it('matches the 80 operations across 17 resources listed in the README and CHANGELOG', () => {
+		const ops = props.filter((p) => p.name === 'operation');
+		expect(ops).toHaveLength(17);
+		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(80);
+	});
+});
+
+describe('link session ID check', () => {
+	const VALID = 'c7a2434e72e91bde27579efde0fd6dd0b74ceee29a471fd368407f273708c2e8';
+	const run = (sessionId: unknown) => {
+		const ctx = {
+			getNodeParameter: (name: string) => (name === 'sessionId' ? sessionId : undefined),
+			getNode: () => ({ name: 'Ayrshare', type: 'n8n-nodes-ayrshare.ayrshare', typeVersion: 1 }),
+		} as unknown as IExecuteSingleFunctions;
+		const options: IHttpRequestOptions = { url: '/profiles/link-sessions/x', method: 'DELETE' };
+		return validateSessionId.call(ctx, options);
+	};
+
+	it('runs before both get and revoke are sent', () => {
+		for (const value of ['getLinkSession', 'revokeLinkSession']) {
+			const opt = operationsFor('profiles').find((o) => o.value === value) as INodePropertyOptions & {
+				routing: { send?: { preSend?: unknown[] } };
+			};
+			expect(opt.routing.send?.preSend).toContain(validateSessionId);
+		}
+	});
+	it('accepts a session ID as the API returns it, and trims a pasted one', async () => {
+		const options = await run(VALID);
+		expect(options.url).toBe('/profiles/link-sessions/x');
+		await expect(run(`  ${VALID}\n`)).resolves.toBeDefined();
+	});
+	it('rejects dot segments, which would turn a revoke into DELETE /profiles', async () => {
+		// new URL() resolves these to /api/profiles/ or /api/profiles/link-sessions/
+		for (const bad of ['..', ' .. ', '.', '%2e%2e', '../..']) {
+			await expect(run(bad)).rejects.toThrow('Session ID is not valid');
+		}
+		expect(new URL(`https://api.ayrshare.com/api/profiles/link-sessions/${encodeURIComponent('..')}`).pathname).toBe(
+			'/api/profiles/',
+		);
+	});
+	it('rejects empty, wrong-length, non-hex, uppercase and non-string IDs', async () => {
+		for (const bad of ['', '   ', VALID.slice(1), `${VALID}0`, VALID.replace('c', 'g'), VALID.toUpperCase(), `${VALID}/x`, 123, undefined]) {
+			await expect(run(bad)).rejects.toThrow('Session ID is not valid');
+		}
+	});
+	it('uses the same pattern as the API', () => {
+		expect(SESSION_ID_PATTERN.source).toBe('^[0-9a-f]{64}$');
 	});
 });
