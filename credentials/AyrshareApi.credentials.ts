@@ -7,6 +7,19 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 
+// Credential field → request header for the customer's own X app keys.
+// OAuth 2.0 (Client ID and Secret) is the current pair. The OAuth 1.0a API Key
+// pair works only until X turns OAuth 1.0a off on January 31, 2027. When both
+// pairs are sent, the Ayrshare API lets an X account linked with OAuth 2.0 use
+// the Client ID and Secret, while an account still on OAuth 1.0a keeps using
+// the API Key pair and is not moved to OAuth 2.0.
+const X_CREDENTIAL_HEADERS: ReadonlyArray<readonly [string, string]> = [
+	['xClientId', 'X-Twitter-OAuth2-Client-Id'],
+	['xClientSecret', 'X-Twitter-OAuth2-Client-Secret'],
+	['xApiKey', 'X-Twitter-OAuth1-Api-Key'],
+	['xApiSecret', 'X-Twitter-OAuth1-Api-Secret'],
+];
+
 export class AyrshareApi implements ICredentialType {
 	name = 'ayrshareApi';
 
@@ -51,22 +64,39 @@ export class AyrshareApi implements ICredentialType {
 				'Optional. Profile Key of a User Profile (Business plan). When set, all calls act on behalf of that profile. Leave empty to act on the primary profile.',
 		},
 		{
-			displayName: 'X/Twitter Consumer Key',
+			displayName: 'X/Twitter Client ID',
+			name: 'xClientId',
+			type: 'string',
+			default: '',
+			description:
+				'Optional. Your X app\'s OAuth 2.0 Client ID, from Keys &amp; Tokens → OAuth 2.0 keys in the X Developer Console. X/Twitter operations need your own X app keys. Set both fields of a pair or neither: with only one set, every request fails with error 419, not only X ones. Sent as the "X-Twitter-OAuth2-Client-Id" header.',
+		},
+		{
+			displayName: 'X/Twitter Client Secret',
+			name: 'xClientSecret',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			description:
+				'Optional. Your X app\'s OAuth 2.0 Client Secret, shown once when you set up user authentication. Set it with the Client ID. Sent as the "X-Twitter-OAuth2-Client-Secret" header.',
+		},
+		{
+			displayName: 'X/Twitter API Key (Deprecated)',
 			name: 'xApiKey',
 			type: 'string',
 			typeOptions: { password: true },
 			default: '',
 			description:
-				'Optional. Your X Developer App API Key (Consumer Key). Required for X/Twitter operations since 2026-03-31. Sent as the "X-Twitter-OAuth1-Api-Key" header.',
+				'Deprecated. For posting, works until January 31, 2027, and only for X apps created before December 1, 2026. Use the Client ID and Client Secret instead. Your X app\'s API Key (Consumer Key), sent as the "X-Twitter-OAuth1-Api-Key" header. Set it with the API Secret or leave both empty: with only one set, every request fails with error 419. If both pairs are set, X accounts still on this pair keep using it and do not move to OAuth 2.0. Clear this pair to move them. Brand → Search Keyword still needs this pair.',
 		},
 		{
-			displayName: 'X/Twitter Consumer Secret',
+			displayName: 'X/Twitter API Secret (Deprecated)',
 			name: 'xApiSecret',
 			type: 'string',
 			typeOptions: { password: true },
 			default: '',
 			description:
-				'Optional. Your X Developer App API Key Secret (Consumer Secret). Sent as the "X-Twitter-OAuth1-Api-Secret" header.',
+				'Deprecated. For posting, works until January 31, 2027, when X turns off OAuth 1.0a. Your X app\'s API Key Secret (Consumer Secret), sent as the "X-Twitter-OAuth1-Api-Secret" header. Set it with the API Key. See the API Key field for what happens when both pairs are set.',
 		},
 	];
 
@@ -90,11 +120,16 @@ export class AyrshareApi implements ICredentialType {
 		if (credentials.profileKey && !('Profile-Key' in headers)) {
 			headers['Profile-Key'] = credentials.profileKey as string;
 		}
-		if (credentials.xApiKey) {
-			headers['X-Twitter-OAuth1-Api-Key'] = credentials.xApiKey as string;
-		}
-		if (credentials.xApiSecret) {
-			headers['X-Twitter-OAuth1-Api-Secret'] = credentials.xApiSecret as string;
+		// The X headers carry the customer's own X app keys. A blank field is never
+		// sent. A field that is set is sent even when the other half of its pair is
+		// blank, so the API can name the missing header. Values are trimmed because
+		// the API compares them exactly, and a pasted secret often ends in whitespace.
+		for (const [field, header] of X_CREDENTIAL_HEADERS) {
+			const raw = credentials[field];
+			const value = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+			if (value) {
+				headers[header] = value;
+			}
 		}
 		requestOptions.headers = headers;
 		return requestOptions;
