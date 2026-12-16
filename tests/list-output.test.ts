@@ -196,7 +196,11 @@ describe('paginateList', () => {
 			runList({ results: 'a' }, [
 				new HttpError(403, { status: 'error', code: 3, message: 'No access' }),
 			]),
-		).rejects.toMatchObject({ httpCode: '403', description: 'No access' });
+		).rejects.toMatchObject({
+			httpCode: '403',
+			message: 'No access',
+			description: 'Ayrshare error code 3, HTTP 403',
+		});
 		await expect(
 			runList({ results: 'a' }, [new HttpError(502, '<html>Bad gateway</html>')]),
 		).rejects.toMatchObject({

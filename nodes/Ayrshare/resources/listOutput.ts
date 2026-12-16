@@ -1,5 +1,4 @@
 import {
-	NodeApiError,
 	type DeclarativeRestApiSettings,
 	type IDataObject,
 	type IExecutePaginationFunctions,
@@ -7,9 +6,9 @@ import {
 	type IN8nHttpFullResponse,
 	type INodeExecutionData,
 	type INodeProperties,
-	type JsonObject,
 	sleep,
 } from 'n8n-workflow';
+import { apiError } from './apiError';
 
 /**
  * How a list operation's response holds its results and how it pages.
@@ -111,7 +110,7 @@ function nextCursor(config: ListConfig, body: unknown): string | undefined {
  * responses too, so an endpoint that answers "nothing found" with an HTTP
  * error (see `noResults`) gives no items. When the API asks for a pause
  * (`retryAfterSeconds`), it waits and goes on, at most `MAX_PAUSES` times. Any
- * other error response is thrown.
+ * other error response is thrown with the API's message, details and error code.
  *
  * The operation's preSend hooks, such as the path checks, have already run on
  * `requestData` before n8n calls this function, so they still apply here.
@@ -157,11 +156,7 @@ export function paginateList(config: ListConfig) {
 					await sleep(wait * 1000);
 					continue;
 				}
-				throw new NodeApiError(
-					this.getNode(),
-					(isObject(body) ? body : { message: String(body ?? '') }) as JsonObject,
-					{ httpCode: String(response.statusCode) },
-				);
+				throw await apiError(this, body, response.statusCode);
 			}
 			const page = extractResults(config, body);
 			results.push(...page);

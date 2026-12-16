@@ -111,6 +111,25 @@ For large batches, put a **Loop Over Items** node with a **Wait** node in front 
 
 A post that publishes immediately takes a moment to appear on the social network, and video can take minutes to process on Instagram, TikTok and YouTube. Until then, comments, analytics and Get by Social ID can come back empty, and an update or delete can reach the post while it is still publishing. Put a **Wait** node between Post → Create and any step that reads or changes the same post. Scheduled posts aren't affected until their scheduled time.
 
+## Troubleshooting
+
+When a request fails, the node's error shows what the API sent back:
+
+- **Title**: the API's error message.
+- **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…" with "The post has not been successfully posted. Ayrshare error code 186, HTTP 404".
+- **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X.
+
+Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
+
+| Code | Meaning | What to do |
+|---|---|---|
+| 102, 144 | The API key or Profile Key isn't valid | Check the key in the credential |
+| 105 | Rate limit | See [Rate limits](#rate-limits) |
+| 156, 103 | The social network isn't linked to the profile | Link it in the Ayrshare dashboard |
+| 101 | A parameter is missing or wrong | Check the node's fields |
+
+API keys, Profile Keys and tokens are removed from the error text, including from the response kept in the error's details, so an error can be shared safely.
+
 ## Development
 
 Use Node 24 (see `.nvmrc`; run `nvm use` if you use nvm). On Node 26, `npm install` fails to

@@ -31,6 +31,12 @@ Initial release: 95 operations across 18 resources.
 - Return All and Limit on every list operation. Return All follows the API's page cursor on History Get by Platform, Message Get Many, Automation Get Activity and Profile Get Many. It waits when Facebook or Instagram asks for a pause
 - Comment Get Many joins every network's comments into one list, with a `platform` field on each
 
+### Errors
+
+- A failed request shows the API's message, its `details` and the Ayrshare error code, for every operation
+- A request that fails on several networks lists each network's error
+- API keys, Profile Keys, tokens and private keys are removed from error text
+
 ### Credential
 
 - Ayrshare API key (Bearer authentication) with built-in credential test
