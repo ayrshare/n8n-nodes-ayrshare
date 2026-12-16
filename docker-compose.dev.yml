@@ -17,9 +17,12 @@
 #     not survive Docker volume boundaries.
 services:
   n8n:
-    image: docker.n8n.io/n8nio/n8n
+    # A fixed version, so every contributor tests against the same n8n.
+    image: docker.n8n.io/n8nio/n8n:3.6.5
     ports:
-      - '5678:5678'
+      # localhost only: this n8n has insecure cookies and, before setup, lets
+      # anyone who reaches it create the owner account
+      - '127.0.0.1:5678:5678'
     environment:
       # hot-reload the node when the staged dist/ changes
       - N8N_DEV_RELOAD=true
