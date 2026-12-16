@@ -94,6 +94,10 @@ Each User Profile can make 300 API requests every 5 minutes. The node sends one 
 
 For large batches, put a **Loop Over Items** node with a **Wait** node in front of the Ayrshare node. Don't rely on the node's **Retry On Fail** setting for this error: n8n waits at most 5 seconds between tries, which is too short for the limit to reset. See [Ayrshare rate limits](https://www.ayrshare.com/docs/errors/errors-http#429-rate-limit).
 
+### Reading a post right after publishing
+
+A post that publishes immediately takes a moment to appear on the social network, and video can take minutes to process on Instagram, TikTok and YouTube. Until then, comments, analytics and Get by Social ID can come back empty, and an update or delete can reach the post while it is still publishing. Put a **Wait** node between Post → Create and any step that reads or changes the same post. Scheduled posts aren't affected until their scheduled time.
+
 ## Development
 
 Use Node 24 (see `.nvmrc`; run `nvm use` if you use nvm). On Node 26, `npm install` fails to
