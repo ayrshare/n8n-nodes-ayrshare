@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sleep } from 'n8n-workflow';
 import type {
 	DeclarativeRestApiSettings,
 	IDataObject,
@@ -14,6 +15,16 @@ import {
 	paginateList,
 	type ListConfig,
 } from '../nodes/Ayrshare/resources/listOutput';
+
+// pauses the API asks for are recorded instead of waited for
+vi.mock('n8n-workflow', async (importOriginal) => ({
+	...(await importOriginal<typeof import('n8n-workflow')>()),
+	sleep: vi.fn(async () => {}),
+}));
+
+beforeEach(() => {
+	vi.mocked(sleep).mockClear();
+});
 
 type Pagination = (
 	this: IExecutePaginationFunctions,
@@ -199,6 +210,51 @@ describe('paginateList', () => {
 		await expect(runList(config, [new HttpError(400, { code: 101 })])).rejects.toMatchObject({
 			httpCode: '400',
 		});
+	});
+
+	it('waits when a page comes back paused, then follows its cursor', async () => {
+		const { items, requests } = await runList(
+			cursorConfig,
+			[
+				{ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 4, meta: { next: 'c1' } },
+				{ messages: [{ id: 2 }], meta: { next: '' } },
+			],
+			{ returnAll: true },
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2]);
+		expect((requests[1].qs as IDataObject).next).toBe('c1');
+		expect(sleep).toHaveBeenCalledExactlyOnceWith(4000);
+	});
+
+	it('does not wait when a paused page is the last one needed', async () => {
+		await runList(
+			cursorConfig,
+			[{ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 4, meta: { next: '' } }],
+			{ returnAll: true },
+		);
+		expect(sleep).not.toHaveBeenCalled();
+	});
+
+	it('waits and sends the same request again when asked to pause before any result', async () => {
+		const paused = new HttpError(429, { code: 444, retryAfterSeconds: 600 });
+		const { items, requests } = await runList(
+			cursorConfig,
+			[{ messages: [{ id: 1 }], meta: { next: 'c1' } }, paused, { messages: [{ id: 2 }] }],
+			{ returnAll: true },
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2]);
+		expect(requests.map((r) => (r.qs as IDataObject).next)).toEqual([undefined, 'c1', 'c1']);
+		// a long pause is capped at a minute
+		expect(sleep).toHaveBeenCalledExactlyOnceWith(60000);
+	});
+
+	it('throws once it has waited for three pauses', async () => {
+		await expect(
+			runList(cursorConfig, () => new HttpError(429, { code: 444, retryAfterSeconds: 1 }), {
+				returnAll: true,
+			}),
+		).rejects.toMatchObject({ httpCode: '429' });
+		expect(sleep).toHaveBeenCalledTimes(3);
 	});
 
 	it('drops a blank cursor a caller left in the query', async () => {
@@ -388,6 +444,8 @@ const EMPTY: Array<[string, string, unknown]> = [
 	['media', 'getAll', []],
 	['profiles', 'getAll', { profiles: [], count: 0, pagination: { hasMore: false } }],
 	['autoSchedule', 'list', { status: 'success', schedules: {} }],
+	['autoSchedule', 'list', new HttpError(400, { status: 'error', code: 192 })],
+	['brand', 'searchPages', new HttpError(404, { linkedin: [] })],
 	['webhook', 'getHistory', {}],
 	['message', 'getAll', { status: 'success', messages: [] }],
 	['review', 'getAll', { gmb: [] }],
@@ -480,7 +538,7 @@ describe('list operations', () => {
 
 	it.each([
 		['history', 'getAll', 1000],
-		['history', 'getByPlatform', 500],
+		['history', 'getByPlatform', 100],
 		['profiles', 'getAll', 5000],
 		['automation', 'getActivity', 100],
 	])(

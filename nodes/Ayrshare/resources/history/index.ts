@@ -5,7 +5,8 @@ import { metaPaginationNext, paginateList, returnAllFields, type ListConfig } fr
 
 const PLATFORM_HISTORY_LIST: ListConfig = {
 	results: 'posts',
-	pageSize: { param: 'limit', max: 500 },
+	// the docs advise at most 100: Facebook and Instagram can fail above that
+	pageSize: { param: 'limit', max: 100 },
 	cursor: { param: 'next', next: metaPaginationNext },
 };
 

@@ -8,6 +8,7 @@ import {
 	type INodeExecutionData,
 	type INodeProperties,
 	type JsonObject,
+	sleep,
 } from 'n8n-workflow';
 
 /**
@@ -42,6 +43,10 @@ type ResultOptions = DeclarativeRestApiSettings.ResultOptions;
 
 const CREDENTIAL_TYPE = 'ayrshareApi';
 
+/** Most pauses one run waits for, and the longest wait, when the API asks for a pause. */
+const MAX_PAUSES = 3;
+const MAX_PAUSE_SECONDS = 60;
+
 function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -74,6 +79,19 @@ export function extractResults(config: ListConfig, body: unknown): unknown[] {
 	return Array.isArray(results) ? results : [];
 }
 
+/**
+ * Seconds the API asks the caller to wait (`retryAfterSeconds`), capped. Facebook
+ * and Instagram history reads send it with `partial: true`, or with error code 444
+ * when the pause comes before any post is read.
+ */
+function pauseSeconds(body: unknown): number | undefined {
+	if (!isObject(body) || typeof body.retryAfterSeconds !== 'number') return undefined;
+	const seconds = body.retryAfterSeconds;
+	return Number.isFinite(seconds) && seconds >= 0
+		? Math.min(seconds, MAX_PAUSE_SECONDS)
+		: undefined;
+}
+
 function nextCursor(config: ListConfig, body: unknown): string | undefined {
 	if (!config.cursor || !isObject(body)) return undefined;
 	const next = config.cursor.next(body);
@@ -91,7 +109,9 @@ function nextCursor(config: ListConfig, body: unknown): string | undefined {
  * because n8n turns a JSON array into one item per element, which can't be
  * told apart from an object once a list has one element. It reads error
  * responses too, so an endpoint that answers "nothing found" with an HTTP
- * error (see `noResults`) gives no items. Any other error response is thrown.
+ * error (see `noResults`) gives no items. When the API asks for a pause
+ * (`retryAfterSeconds`), it waits and goes on, at most `MAX_PAUSES` times. Any
+ * other error response is thrown.
  *
  * The operation's preSend hooks, such as the path checks, have already run on
  * `requestData` before n8n calls this function, so they still apply here.
@@ -106,8 +126,9 @@ export function paginateList(config: ListConfig) {
 		const results: unknown[] = [];
 		const seen = new Set<string>();
 		let cursor: string | undefined;
+		let pauses = 0;
 
-		do {
+		for (;;) {
 			const qs: IDataObject = { ...(requestData.options.qs ?? {}) };
 			if (config.pageSize) {
 				qs[config.pageSize.param] = Math.min(config.pageSize.max, limit - results.length);
@@ -128,23 +149,36 @@ export function paginateList(config: ListConfig) {
 			)) as IN8nHttpFullResponse;
 			const body: unknown = response.body;
 			if (response.statusCode >= 400) {
-				if (!(isObject(body) && config.noResults?.(body))) {
-					throw new NodeApiError(
-						this.getNode(),
-						(isObject(body) ? body : { message: String(body ?? '') }) as JsonObject,
-						{ httpCode: String(response.statusCode) },
-					);
+				if (isObject(body) && config.noResults?.(body)) break;
+				// asked to pause before any result was read: wait, then send the same request
+				const wait = pauseSeconds(body);
+				if (wait !== undefined && pauses < MAX_PAUSES) {
+					pauses++;
+					await sleep(wait * 1000);
+					continue;
 				}
-				break;
+				throw new NodeApiError(
+					this.getNode(),
+					(isObject(body) ? body : { message: String(body ?? '') }) as JsonObject,
+					{ httpCode: String(response.statusCode) },
+				);
 			}
 			const page = extractResults(config, body);
 			results.push(...page);
 
 			cursor = nextCursor(config, body);
 			// stop on an empty page or a cursor already used, so a bad cursor can't loop
-			if (!page.length || (cursor !== undefined && seen.has(cursor))) break;
-			if (cursor !== undefined) seen.add(cursor);
-		} while (cursor !== undefined && results.length < limit);
+			if (!page.length || cursor === undefined || seen.has(cursor)) break;
+			if (results.length >= limit) break;
+			seen.add(cursor);
+
+			// a paused read returns the results so far and a cursor to where it stopped
+			const wait = isObject(body) && body.partial === true ? pauseSeconds(body) : undefined;
+			if (wait !== undefined && pauses < MAX_PAUSES) {
+				pauses++;
+				await sleep(wait * 1000);
+			}
+		}
 
 		return toItems(results.slice(0, limit));
 	};

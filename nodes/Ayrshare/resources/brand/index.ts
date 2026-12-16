@@ -7,6 +7,12 @@ const KEYWORD_SEARCH_LIST: ListConfig = {
 	pageSize: { param: 'limit', max: 100 },
 };
 
+const PAGE_SEARCH_LIST: ListConfig = {
+	results: firstList(['facebook', 'linkedin']),
+	// LinkedIn answers HTTP 404 with an empty `linkedin` list when nothing matches
+	noResults: (body) => Array.isArray(body.linkedin) && body.linkedin.length === 0,
+};
+
 const showOnlyForBrand = {
 	resource: ['brand'],
 };
@@ -66,7 +72,7 @@ export const brandDescription: INodeProperties[] = [
 						preSend: [validateRequestPath],
 					},
 					operations: {
-						pagination: paginateList({ results: firstList(['facebook', 'linkedin']) }),
+						pagination: paginateList(PAGE_SEARCH_LIST),
 					},
 				},
 			},

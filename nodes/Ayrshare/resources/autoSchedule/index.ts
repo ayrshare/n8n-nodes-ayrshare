@@ -1,5 +1,5 @@
 import type { IDataObject, INodeProperties } from 'n8n-workflow';
-import { paginateList, returnAllFields } from '../listOutput';
+import { paginateList, returnAllFields, type ListConfig } from '../listOutput';
 
 // GET /auto-schedule/list keys each schedule by its title.
 function schedulesList(body: IDataObject): unknown[] {
@@ -10,6 +10,12 @@ function schedulesList(body: IDataObject): unknown[] {
 		...(schedule as IDataObject),
 	}));
 }
+
+const SCHEDULES_LIST: ListConfig = {
+	results: schedulesList,
+	// an account with no schedules gets HTTP 400, code 192
+	noResults: (body) => body.code === 192,
+};
 
 const showOnlyForAutoSchedule = {
 	resource: ['autoSchedule'],
@@ -69,7 +75,7 @@ export const autoScheduleDescription: INodeProperties[] = [
 						paginate: true,
 					},
 					operations: {
-						pagination: paginateList({ results: schedulesList }),
+						pagination: paginateList(SCHEDULES_LIST),
 					},
 				},
 			},
