@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 const showOnlyForValidate = {
 	resource: ['validate'],
@@ -24,6 +25,21 @@ export const validateDescription: INodeProperties[] = [
 					request: {
 						method: 'POST',
 						url: '/validate/postLength',
+					},
+				},
+			},
+			{
+				name: 'Check Subreddit',
+				value: 'checkSubreddit',
+				action: 'Check that a subreddit exists',
+				description: 'Check whether a subreddit exists before posting to it',
+				routing: {
+					request: {
+						method: 'GET',
+						url: `=/validate/redditExists/${pathParameter('subreddit')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -53,6 +69,18 @@ export const validateDescription: INodeProperties[] = [
 			},
 		],
 		default: 'validatePost',
+	},
+	{
+		displayName: 'Subreddit',
+		name: 'subreddit',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'n8n',
+		description: 'Name of the subreddit, without r/',
+		displayOptions: {
+			show: { resource: ['validate'], operation: ['checkSubreddit'] },
+		},
 	},
 	{
 		displayName: 'Post Text',

@@ -1,6 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
 import { postCreateDescription } from './create';
+import { preparePostBody } from './preparePost';
 import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForPosts = {
@@ -38,6 +39,9 @@ export const postDescription: INodeProperties[] = [
 					request: {
 						method: 'POST',
 						url: '/post',
+					},
+					send: {
+						preSend: [preparePostBody],
 					},
 				},
 			},
@@ -114,6 +118,18 @@ export const postDescription: INodeProperties[] = [
 				},
 			},
 			{
+				name: 'Remove YouTube Watermark',
+				value: 'removeYouTubeWatermark',
+				action: 'Remove the youtube watermark',
+				description: 'Remove the channel watermark from all existing and future YouTube videos',
+				routing: {
+					request: {
+						method: 'DELETE',
+						url: '/post/youTubeWatermark',
+					},
+				},
+			},
+			{
 				name: 'Retry',
 				value: 'retry',
 				action: 'Retry a failed post',
@@ -122,6 +138,18 @@ export const postDescription: INodeProperties[] = [
 					request: {
 						method: 'PUT',
 						url: '/post/retry',
+					},
+				},
+			},
+			{
+				name: 'Set YouTube Watermark',
+				value: 'setYouTubeWatermark',
+				action: 'Set the youtube watermark',
+				description: 'Set a watermark image shown on all videos of the linked YouTube channel',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/post/youTubeWatermark',
 					},
 				},
 			},
@@ -393,6 +421,89 @@ export const postDescription: INodeProperties[] = [
 				},
 			},
 		],
+	},
+	{
+		displayName: 'Watermark Image URL',
+		name: 'watermarkImageUrl',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'https://example.com/watermark.png',
+		description: 'Public URL of a PNG or JPEG image. The URL must contain .png, .jpg or .jpeg.',
+		displayOptions: {
+			show: { resource: ['post'], operation: ['setYouTubeWatermark'] },
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'mediaUrls',
+				value: '={{ [String($value).trim()] }}',
+			},
+		},
+	},
+	{
+		displayName: 'Timing',
+		name: 'timingType',
+		type: 'options',
+		required: true,
+		options: [
+			{
+				name: 'From End of Video',
+				value: 'offsetFromEnd',
+				description: 'Start showing the watermark this long before the video ends',
+			},
+			{
+				name: 'From Start of Video',
+				value: 'offsetFromStart',
+				description: 'Start showing the watermark this long after the video starts',
+			},
+		],
+		default: 'offsetFromStart',
+		displayOptions: {
+			show: { resource: ['post'], operation: ['setYouTubeWatermark'] },
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'timingType',
+			},
+		},
+	},
+	{
+		displayName: 'Offset (Ms)',
+		name: 'offsetMs',
+		type: 'number',
+		required: true,
+		typeOptions: { minValue: 1 },
+		default: 1000,
+		description: 'Milliseconds from the start or end of the video, as set in Timing, before the watermark shows',
+		displayOptions: {
+			show: { resource: ['post'], operation: ['setYouTubeWatermark'] },
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'offsetMs',
+			},
+		},
+	},
+	{
+		displayName: 'Duration (Ms)',
+		name: 'durationMs',
+		type: 'number',
+		required: true,
+		typeOptions: { minValue: 1 },
+		default: 15000,
+		description: 'How long the watermark shows, in milliseconds',
+		displayOptions: {
+			show: { resource: ['post'], operation: ['setYouTubeWatermark'] },
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'durationMs',
+			},
+		},
 	},
 	...postCreateDescription,
 ];

@@ -18,17 +18,17 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-82 operations across 17 resources:
+95 operations across 18 resources:
 
 | Resource | Operations |
 |---|---|
-| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update (scheduled posts) |
+| **Post** | Copy, Create (publish or schedule, with media and per-network options), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update (scheduled posts) |
 | **History** | Get, Get by Platform, Get by Social ID (Business plan), Get Many (with date/status/limit filters) |
 | **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
 | **Comment** | Create, Delete, Get Many, Reply |
-| **Media** | Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Upload (Base64), Verify URL |
+| **Media** | Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Search Instagram Audio, Upload (Base64), Verify URL |
 | **Profile** | Create, Create Link Session, Delete, Generate JWT URL (Deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update (Business plan) |
-| **User** | Get, Get Lookups, Get Pinterest Boards |
+| **User** | Get, Get Details for All Profiles (Business plan), Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile |
 | **Auto-Schedule** | Delete, Get Pending, List, Set |
 | **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
 | **Brand** | Get by User, Search Keyword (X), Search Pages (Facebook/LinkedIn) |
@@ -36,8 +36,9 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Hashtag** | Auto Add (Max Pack), Check Banned, Recommend, Search |
 | **Link** | Create (with UTM parameters), Get Analytics, Update |
 | **Message** | Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp and X DMs) |
+| **RSS Feed** | Add, Delete, Get Many, Update (RSS, Substack and YouTube feeds) |
 | **Review** | Delete Reply, Get, Get Many, Reply (Facebook Pages / Google Business Profile) |
-| **Validation** | Check Post Length, Moderate Content, Validate Post |
+| **Validation** | Check Post Length, Check Subreddit, Moderate Content, Validate Post |
 | **Webhook** | Get History, List, Register, Rotate Signing Secret, Unregister |
 
 Anything not covered by an operation can be called with the same stored credential via
@@ -142,4 +143,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 82 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
+- **0.1.0**: initial release. 95 operations across 18 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.

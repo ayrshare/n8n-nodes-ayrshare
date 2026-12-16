@@ -85,6 +85,14 @@ export const postCreateDescription: INodeProperties[] = [
 				},
 			},
 			{
+				displayName: 'Platform Options (JSON)',
+				name: 'platformOptions',
+				type: 'json',
+				default: '{}',
+				description:
+					'Any other documented /post options as a JSON object, such as instagramOptions, faceBookOptions or firstComment. Fields set above win over the same keys here.',
+			},
+			{
 				displayName: 'Random Media',
 				name: 'randomMediaUrl',
 				type: 'boolean',
@@ -113,6 +121,34 @@ export const postCreateDescription: INodeProperties[] = [
 				},
 			},
 			{
+				displayName: 'Reddit Subreddit',
+				name: 'redditSubreddit',
+				type: 'string',
+				default: '',
+				description:
+					'Subreddit to post to, without r/. Required when posting to Reddit.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'redditOptions.subreddit',
+					},
+				},
+			},
+			{
+				displayName: 'Reddit Title',
+				name: 'redditTitle',
+				type: 'string',
+				default: '',
+				description:
+					'Title of the Reddit post. Required when posting to Reddit.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'redditOptions.title',
+					},
+				},
+			},
+			{
 				displayName: 'Schedule Date',
 				name: 'scheduleDate',
 				type: 'dateTime',
@@ -136,6 +172,38 @@ export const postCreateDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'shortenLinks',
+					},
+				},
+			},
+			{
+				displayName: 'YouTube Title',
+				name: 'youTubeTitle',
+				type: 'string',
+				default: '',
+				description:
+					'Title of the YouTube video, up to 100 characters. Required when posting to YouTube.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'youTubeOptions.title',
+					},
+				},
+			},
+			{
+				displayName: 'YouTube Visibility',
+				name: 'youTubeVisibility',
+				type: 'options',
+				options: [
+					{ name: 'Private', value: 'private' },
+					{ name: 'Public', value: 'public' },
+					{ name: 'Unlisted', value: 'unlisted' },
+				],
+				default: 'private',
+				description: 'Who can see the YouTube video. YouTube videos are private unless this is set.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'youTubeOptions.visibility',
 					},
 				},
 			},

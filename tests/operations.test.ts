@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import type {
+	IDataObject,
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyOptions,
+} from 'n8n-workflow';
+import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
+import { preparePostBody } from '../nodes/Ayrshare/resources/post/preparePost';
+import { mergeObjects, parseJsonObject } from '../nodes/Ayrshare/resources/jsonOption';
+import { validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
+
+type Routed = INodePropertyOptions & {
+	routing?: {
+		request?: { method?: string; url?: string };
+		send?: { preSend?: unknown[] };
+	};
+};
+type PreSend = (this: IExecuteSingleFunctions, o: IHttpRequestOptions) => Promise<IHttpRequestOptions>;
+
+const props = new Ayrshare().description.properties;
+
+function operation(resource: string, value: string): Routed {
+	const field = props.find(
+		(p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes(resource),
+	)!;
+	return (field.options as Routed[]).find((o) => o.value === value)!;
+}
+
+function fields(resource: string, op: string): INodeProperties[] {
+	return props.filter(
+		(p) =>
+			p.displayOptions?.show?.resource?.includes(resource) &&
+			p.displayOptions?.show?.operation?.includes(op),
+	);
+}
+
+function context(parameters: IDataObject = {}): IExecuteSingleFunctions {
+	return {
+		getNode: () => ({ name: 'Ayrshare', type: 'n8n-nodes-ayrshare.ayrshare', typeVersion: 1 }),
+		getNodeParameter: (name: string, fallback?: unknown) => parameters[name] ?? fallback,
+	} as unknown as IExecuteSingleFunctions;
+}
+
+const runPost = (body: IDataObject, additionalFields: IDataObject = {}) =>
+	preparePostBody.call(context({ additionalFields }), { url: '/post', method: 'POST', body });
+
+describe('new operations', () => {
+	it.each([
+		['post', 'setYouTubeWatermark', 'POST', '/post/youTubeWatermark'],
+		['post', 'removeYouTubeWatermark', 'DELETE', '/post/youTubeWatermark'],
+		['media', 'searchInstagramAudio', 'GET', '/media/instagram/audio/search'],
+		['user', 'getBatch', 'GET', '/user/batch'],
+		['user', 'getWhatsAppProfile', 'GET', '/user/details/whatsapp'],
+		['user', 'updateGoogleBusinessProfile', 'PATCH', '/user/gbp'],
+		['user', 'updateWhatsAppProfile', 'PATCH', '/user/whatsapp'],
+		['feed', 'add', 'POST', '/feed'],
+		['feed', 'getAll', 'GET', '/feed'],
+		['feed', 'update', 'PUT', '/feed'],
+		['feed', 'delete', 'DELETE', '/feed'],
+	])('%s %s calls %s %s', (resource, op, method, url) => {
+		expect(operation(resource, op).routing?.request).toEqual({ method, url });
+	});
+
+	it('puts the subreddit and audio ID in the path and checks the path', () => {
+		for (const [resource, op, param] of [
+			['validate', 'checkSubreddit', 'subreddit'],
+			['media', 'getInstagramAudio', 'audioId'],
+		]) {
+			const routing = operation(resource, op).routing!;
+			expect(routing.request?.url).toContain(`encodeURIComponent(String($parameter.${param}).trim())`);
+			expect(routing.send?.preSend).toContain(validateRequestPath);
+		}
+	});
+
+	it('sends the watermark image as the one-item mediaUrls list the API reads', () => {
+		const image = fields('post', 'setYouTubeWatermark').find((f) => f.name === 'watermarkImageUrl')!;
+		expect(image.routing?.send).toMatchObject({ type: 'body', property: 'mediaUrls' });
+		expect(String(image.routing?.send?.value)).toContain('[String($value).trim()]');
+	});
+
+	it('requires the feed ID on update and delete, sent as id', () => {
+		const feedId = fields('feed', 'delete').find((f) => f.name === 'feedId')!;
+		expect(feedId.displayOptions?.show?.operation).toEqual(['delete', 'update']);
+		expect(feedId).toMatchObject({ required: true, routing: { send: { type: 'body', property: 'id' } } });
+	});
+
+	it('sends business profile fields at the paths the API reads', () => {
+		const gbp = fields('user', 'updateGoogleBusinessProfile')[0].options as INodeProperties[];
+		const paths = Object.fromEntries(gbp.map((o) => [o.name, o.routing?.send?.property]));
+		expect(paths).toMatchObject({
+			primaryPhone: 'phoneNumbers.primaryPhone',
+			additionalPhones: 'phoneNumbers.additionalPhones',
+			description: 'profile.description',
+			latitude: 'latlng.latitude',
+			longitude: 'latlng.longitude',
+		});
+	});
+});
+
+describe('Post Create body', () => {
+	it('sends YouTube and Reddit fields inside their options objects', () => {
+		const options = fields('post', 'create').find((f) => f.name === 'additionalFields')!
+			.options as INodeProperties[];
+		const paths = Object.fromEntries(options.map((o) => [o.name, o.routing?.send?.property]));
+		expect(paths).toMatchObject({
+			youTubeTitle: 'youTubeOptions.title',
+			youTubeVisibility: 'youTubeOptions.visibility',
+			redditTitle: 'redditOptions.title',
+			redditSubreddit: 'redditOptions.subreddit',
+		});
+		expect(operation('post', 'create').routing?.send?.preSend).toContain(preparePostBody);
+	});
+
+	it('merges Platform Options under the named fields, so the named fields win', async () => {
+		const result = await runPost(
+			{ post: 'Hi', platforms: ['youtube'], youTubeOptions: { title: 'Named' } },
+			{
+				platformOptions: JSON.stringify({
+					post: 'from JSON',
+					youTubeOptions: { title: 'JSON', tags: ['a'] },
+					instagramOptions: { shareReelsFeed: false },
+				}),
+			},
+		);
+		expect(result.body).toEqual({
+			post: 'Hi',
+			platforms: ['youtube'],
+			youTubeOptions: { title: 'Named', tags: ['a'] },
+			instagramOptions: { shareReelsFeed: false },
+		});
+	});
+
+	it('accepts Platform Options given as an object by an expression', async () => {
+		const result = await runPost({ post: 'Hi', platforms: ['x'] }, { platformOptions: { firstComment: { comment: 'c' } } });
+		expect((result.body as IDataObject).firstComment).toEqual({ comment: 'c' });
+	});
+
+	it('leaves the body alone when Platform Options is empty', async () => {
+		for (const platformOptions of [undefined, '', '  ', '{}']) {
+			const result = await runPost({ post: 'Hi', platforms: ['facebook'] }, { platformOptions });
+			expect(result.body).toEqual({ post: 'Hi', platforms: ['facebook'] });
+		}
+	});
+
+	it('rejects Platform Options that is not a JSON object', async () => {
+		await expect(runPost({ post: 'Hi' }, { platformOptions: '{oops' })).rejects.toThrow('is not valid JSON');
+		for (const platformOptions of ['[1]', '"text"', '3', 'null']) {
+			await expect(runPost({ post: 'Hi' }, { platformOptions })).rejects.toThrow('must be a JSON object');
+		}
+	});
+
+	it("can't change an object's prototype through Platform Options", async () => {
+		const result = await runPost(
+			{ post: 'Hi', platforms: ['facebook'] },
+			{ platformOptions: '{"__proto__": {"polluted": true}, "faceBookOptions": {"constructor": {"prototype": {"x": 1}}}}' },
+		);
+		expect(({} as IDataObject).polluted).toBeUndefined();
+		expect(Object.getPrototypeOf(result.body)).toBe(Object.prototype);
+		expect(result.body).toEqual({ post: 'Hi', platforms: ['facebook'], faceBookOptions: {} });
+	});
+
+	it('stops a YouTube post without a title before it is sent', async () => {
+		await expect(runPost({ post: 'Hi', platforms: ['facebook', 'youtube'] })).rejects.toThrow(
+			'YouTube needs a video title',
+		);
+		await expect(
+			runPost({ post: 'Hi', platforms: ['youtube'], youTubeOptions: { title: '   ' } }),
+		).rejects.toThrow('YouTube needs a video title');
+		// a top-level title counts, as it does in the API, when there are no youTubeOptions
+		await expect(runPost({ post: 'Hi', platforms: ['youtube'], title: 'Top' })).resolves.toBeTruthy();
+		await expect(
+			runPost({ post: 'Hi', platforms: ['youtube'] }, { platformOptions: '{"youTubeOptions": {"title": "T"}}' }),
+		).resolves.toBeTruthy();
+	});
+
+	it('stops a Reddit post without a title and subreddit before it is sent', async () => {
+		for (const redditOptions of [undefined, { title: 'T' }, { subreddit: 'n8n' }, { title: ' ', subreddit: 'n8n' }]) {
+			await expect(runPost({ post: 'Hi', platforms: ['reddit'], redditOptions })).rejects.toThrow(
+				'Reddit needs a title and a subreddit',
+			);
+		}
+		await expect(
+			runPost({ post: 'Hi', platforms: ['reddit'], title: 'T', subreddit: 'n8n' }),
+		).resolves.toBeTruthy();
+	});
+
+	it('removes a leading r/ from the subreddit', async () => {
+		for (const subreddit of ['r/n8n', '/r/n8n', ' R/n8n ', 'n8n']) {
+			const result = await runPost({ post: 'Hi', platforms: ['reddit'], redditOptions: { title: 'T', subreddit } });
+			expect((result.body as IDataObject).redditOptions).toEqual({ title: 'T', subreddit: 'n8n' });
+		}
+	});
+
+	it("doesn't check YouTube or Reddit fields when those networks aren't selected", async () => {
+		await expect(runPost({ post: 'Hi', platforms: ['facebook', 'linkedin'] })).resolves.toBeTruthy();
+	});
+});
+
+describe('JSON option helpers', () => {
+	it('merges nested objects and replaces arrays and plain values', () => {
+		expect(mergeObjects({ a: { b: 1, c: [1, 2] }, d: 1 }, { a: { c: [3] }, d: 2 })).toEqual({
+			a: { b: 1, c: [3] },
+			d: 2,
+		});
+	});
+	it('does not change either input', () => {
+		const base = { a: { b: 1 } };
+		const override = { a: { c: 2 } };
+		mergeObjects(base, override);
+		expect(base).toEqual({ a: { b: 1 } });
+		expect(override).toEqual({ a: { c: 2 } });
+	});
+	it('returns undefined for an empty field', () => {
+		for (const value of [undefined, null, '', ' \n']) {
+			expect(parseJsonObject(context(), value, 'Field')).toBeUndefined();
+		}
+	});
+});
+
+describe('RSS Feed linked account IDs', () => {
+	const field = (op: string, collection: string) =>
+		(fields('feed', op).find((f) => f.name === collection)!.options as INodeProperties[]).find(
+			(o) => o.name === 'linkedAccountIds',
+		)!;
+	const send = (op: string, collection: string, body: IDataObject) =>
+		(field(op, collection).routing!.send!.preSend![0] as PreSend).call(context(), {
+			url: '/feed',
+			method: 'POST',
+			body,
+		});
+
+	it('is offered on Add and Update', () => {
+		expect(field('add', 'additionalFields')).toBeDefined();
+		expect(field('update', 'updateFields')).toBeDefined();
+	});
+	it('sends the JSON as an object', async () => {
+		const result = await send('add', 'additionalFields', { url: 'u', linkedAccountIds: '{"facebook": "abc"}' });
+		expect(result.body).toEqual({ url: 'u', linkedAccountIds: { facebook: 'abc' } });
+	});
+	it('leaves out an empty object', async () => {
+		const result = await send('update', 'updateFields', { id: 'f', linkedAccountIds: '{}' });
+		expect(result.body).toEqual({ id: 'f' });
+	});
+	it('rejects JSON that is not an object', async () => {
+		await expect(send('add', 'additionalFields', { linkedAccountIds: '["facebook"]' })).rejects.toThrow(
+			'must be a JSON object',
+		);
+	});
+});

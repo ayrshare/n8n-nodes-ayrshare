@@ -16,6 +16,7 @@ import { hashtagDescription } from './resources/hashtag';
 import { generateDescription } from './resources/generate';
 import { brandDescription } from './resources/brand';
 import { automationDescription } from './resources/automation';
+import { feedDescription } from './resources/feed';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -110,6 +111,10 @@ export class Ayrshare implements INodeType {
 						value: 'review',
 					},
 					{
+						name: 'RSS Feed',
+						value: 'feed',
+					},
+					{
 						name: 'User',
 						value: 'user',
 					},
@@ -141,6 +146,7 @@ export class Ayrshare implements INodeType {
 			...generateDescription,
 			...brandDescription,
 			...automationDescription,
+			...feedDescription,
 		],
 	};
 }

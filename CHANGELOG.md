@@ -2,17 +2,17 @@
 
 ## 0.1.0
 
-Initial release: 82 operations across 17 resources.
+Initial release: 95 operations across 18 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update. Create can use random post text and a random image for testing
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent
 - **History**: Get, Get by Platform, Get by Social ID, Get Many (date/status/limit filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
-- **Media**: Get Many, Get Metadata, Get Upload URL, Resize, Upload, Verify URL
+- **Media**: Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize, Search Instagram Audio, Upload, Verify URL
 - **Profile**: Create, Create Link Session, Delete, Generate JWT URL (deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update
-- **User**: Get, Get Lookups, Get Pinterest Boards
+- **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile
 - **Auto-Schedule**: Delete, Get Pending, List, Set
 - **Automation**: Create, Delete, Get, Get Activity, Get Many, Update
 - **Brand**: Get by User, Search Keyword, Search Pages
@@ -20,8 +20,9 @@ Initial release: 82 operations across 17 resources.
 - **Hashtag**: Auto Add, Check Banned, Recommend, Search
 - **Link**: Create, Get Analytics, Update
 - **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X)
+- **RSS Feed**: Add, Delete, Get Many, Update
 - **Review**: Delete Reply, Get, Get Many, Reply
-- **Validation**: Check Post Length, Moderate Content, Validate Post
+- **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post
 - **Webhook**: Get History, List, Register, Rotate Signing Secret, Unregister
 
 ### Credential

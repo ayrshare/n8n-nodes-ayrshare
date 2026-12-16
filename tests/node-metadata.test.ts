@@ -797,13 +797,13 @@ describe('profile generate JWT URL (deprecated)', () => {
 });
 
 describe('operation count', () => {
-	it('matches the 82 operations across 17 resources listed in the README and CHANGELOG', () => {
+	it('matches the 95 operations across 18 resources listed in the README and CHANGELOG', () => {
 		const ops = props.filter((p) => p.name === 'operation');
-		expect(ops).toHaveLength(17);
-		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(82);
+		expect(ops).toHaveLength(18);
+		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(95);
 		for (const text of [readmeText, changelogText]) {
-			expect(text).toContain('82 operations across 17 resources');
-			expect(text).not.toMatch(/\b80 operations/);
+			expect(text).toContain('95 operations across 18 resources');
+			expect(text).not.toMatch(/\b8[02] operations/);
 		}
 	});
 });
@@ -939,7 +939,7 @@ describe('IDs in request paths', () => {
 				expect(preSend, label).toContain(resource === 'profiles' ? validateSessionId : validateRequestPath);
 			}
 		}
-		expect(checked).toHaveLength(23);
+		expect(checked).toHaveLength(25);
 	});
 	it('builds the same expression as the link session URLs', () => {
 		expect(pathParameter('postId')).toBe('{{encodeURIComponent(String($parameter.postId).trim())}}');
