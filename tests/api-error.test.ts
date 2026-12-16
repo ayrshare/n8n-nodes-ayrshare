@@ -273,6 +273,9 @@ describe('credential values in errors', () => {
 		['X-Twitter-OAuth2-Client-Secret: otherSecret123', 'otherSecret123'],
 		['OAuth oauth_token="OT1234567", oauth_nonce="n"', 'OT1234567'],
 		['?client_secret=SHH1&secret=S2X&password=pw9&oauth_token=OT2', 'SHH1'],
+		['{"xClientSecret":"XCS123"}', 'XCS123'],
+		['{"password":"ab\\"cdSUFFIX"}', 'SUFFIX'],
+		['Authentication failed with Basic dXNlcjpwYXNz', 'dXNlcjpwYXNz'],
 	])('removes the secret in %s', (input, secret) => {
 		expect(redactText(input)).not.toContain(secret);
 	});
@@ -288,6 +291,13 @@ describe('credential values in errors', () => {
 		const two = ['EEEEEEE', 'FFFFFFF', 'GGGGGGG', 'HHHHHHH'].join('-');
 		const body = redactBody({ [one]: { message: 'first' }, [two]: { message: 'second' } });
 		expect(Object.values(body as IDataObject)).toHaveLength(2);
+	});
+
+	it('keeps ordinary words after Basic and ordinary JSON fields', () => {
+		expect(redactText('Basic Authentication is not supported')).toBe(
+			'Basic Authentication is not supported',
+		);
+		expect(redactText('{"field":"post"}')).toBe('{"field":"post"}');
 	});
 
 	it('keeps lowercase words that only look like a key, such as a file name', () => {

@@ -20,12 +20,18 @@ const SECRET_PATTERNS = [
 	/(API Key received in header:\s*)\S+/gi,
 	// `name=value` in a URL, or `name="value"` in an OAuth header
 	new RegExp(`\\b((?:${SECRET_NAMES}|token|key)=["']?)[^&\\s"']+`, 'gi'),
-	// `"name": "value"` in JSON text
-	new RegExp(`("(?:${SECRET_NAMES}|token|authorization)"\\s*:\\s*")[^"]*`, 'gi'),
+	// `"name": "value"` in JSON text, for names that end in a secret name too (such
+	// as `xClientSecret`); escaped characters in the value are part of it
+	new RegExp(
+		`("[\\w-]*(?:${SECRET_NAMES}|token|authorization)"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*`,
+		'gi',
+	),
 	// `Name: value` in a header, such as X-Twitter-OAuth2-Client-Secret
 	new RegExp(`\\b((?:${SECRET_NAMES})\\s*:\\s*)[^\\s,;"']+`, 'gi'),
 	/\b(Authorization\s*:\s*(?:Basic|Bearer)\s+)[^\s,;"']+/gi,
-	/\bBasic\s+(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}/g,
+	// Basic auth: base64 with a digit, `+`, `/` or `=`, or a capital after the first
+	// letter (`dXNlcjpwYXNz`), so "Basic Authentication" stays readable
+	/\bBasic\s+(?=[A-Za-z0-9+/][A-Za-z0-9+/]*[A-Z0-9+/=])[A-Za-z0-9+/]{8,}={0,2}/g,
 	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/g,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,
