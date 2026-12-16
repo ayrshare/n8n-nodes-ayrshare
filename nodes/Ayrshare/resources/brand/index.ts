@@ -1,5 +1,24 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
+import {
+	firstList,
+	limitField,
+	paginateList,
+	returnAllFields,
+	type ListConfig,
+} from '../listOutput';
+
+const KEYWORD_SEARCH_LIST: ListConfig = {
+	results: 'tweets',
+	// the API takes 10 to 100 tweets; a smaller Limit still asks for 10
+	pageSize: { param: 'limit', max: 100, min: 10 },
+};
+
+const PAGE_SEARCH_LIST: ListConfig = {
+	results: firstList(['facebook', 'linkedin']),
+	// LinkedIn answers HTTP 404 with an empty `linkedin` list when nothing matches
+	noResults: (body) => Array.isArray(body.linkedin) && body.linkedin.length === 0,
+};
 
 const showOnlyForBrand = {
 	resource: ['brand'],
@@ -31,11 +50,18 @@ export const brandDescription: INodeProperties[] = [
 				name: 'Search Keyword',
 				value: 'searchKeyword',
 				action: 'Search posts by keyword',
-				description: 'Search recent public posts matching a keyword. Currently supported on X/Twitter (requires X credentials).',
+				description:
+					'Search recent public posts matching a keyword. Currently supported on X/Twitter (requires X credentials).',
 				routing: {
 					request: {
 						method: 'GET',
 						url: '/listen/keyword',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList(KEYWORD_SEARCH_LIST),
 					},
 				},
 			},
@@ -50,7 +76,11 @@ export const brandDescription: INodeProperties[] = [
 						url: `=/brand/search/${pathParameter('platform')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList(PAGE_SEARCH_LIST),
 					},
 				},
 			},
@@ -223,35 +253,6 @@ export const brandDescription: INodeProperties[] = [
 			},
 		},
 	},
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: {
-			show: {
-				resource: ['brand'],
-				operation: ['searchKeyword'],
-			},
-		},
-		options: [
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: {
-					minValue: 1,
-				},
-				default: 50,
-				description: 'Max number of results to return',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'limit',
-					},
-				},
-			},
-		],
-	},
+	limitField('brand', ['searchKeyword'], 100),
+	...returnAllFields('brand', ['searchPages']),
 ];

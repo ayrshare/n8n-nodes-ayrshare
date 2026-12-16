@@ -10,7 +10,6 @@ import { MESSAGE_PLATFORM_OPTIONS } from '../nodes/Ayrshare/resources/message';
 import { SOCIAL_ID_PLATFORM_OPTIONS } from '../nodes/Ayrshare/resources/history';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
 import { pathParameter, validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
-import { omitBlankNextCursor } from '../nodes/Ayrshare/resources/message/nextCursor';
 import {
 	SESSION_ID_PATTERN,
 	sendOptionalProfileKey,
@@ -482,15 +481,11 @@ describe('message resource', () => {
 		expect(MESSAGE_PLATFORM_OPTIONS.map((o) => o.value)).toEqual(['facebook', 'instagram', 'whatsapp', 'twitter']);
 		expectAlphabetized(MESSAGE_PLATFORM_OPTIONS);
 	});
-	it('Get Many can page with the next cursor and caps Limit at the API maximum of 100', () => {
+	it('Get Many pages with Return All instead of a manual cursor or Limit field', () => {
 		const extra = fieldsFor('message', 'getAll').find((f) => f.name === 'additionalFields')!;
 		const options = extra.options as INodeProperties[];
-		const next = options.find((o) => o.name === 'next')!;
-		expect(next.routing?.send).toMatchObject({ type: 'query', property: 'next' });
-		expect(next.default).toBe('');
-		const limit = options.find((o) => o.name === 'limit')!;
-		expect(limit.typeOptions?.maxValue).toBe(100);
-		expectAlphabetized(options);
+		expect(options.map((o) => o.name)).toEqual(['conversationId', 'conversationsOnly']);
+		expect(fieldsFor('message', 'getAll').map((f) => f.name)).toContain('returnAll');
 	});
 	it('Update Status sends only the values the API accepts (active or archived)', () => {
 		const status = fieldsFor('message', 'updateStatus').find((f) => f.name === 'status')!;
@@ -1007,27 +1002,6 @@ describe('credential hosts and key handling', () => {
 		expect(result.headers!).not.toHaveProperty('Profile-Key');
 		const withProfile = await cred.authenticate({ apiKey: 'test-key', profileKey: ' profile-1\n' }, { url: '/user' });
 		expect(withProfile.headers!['Profile-Key']).toBe('profile-1');
-	});
-});
-
-describe('message Get Many next cursor', () => {
-	const run = (qs?: Record<string, unknown>) =>
-		omitBlankNextCursor.call({} as IExecuteSingleFunctions, { url: '/messages/facebook', qs } as IHttpRequestOptions);
-
-	it('runs whenever the cursor is sent', () => {
-		const options = fieldsFor('message', 'getAll').find((f) => f.name === 'additionalFields')!
-			.options as INodeProperties[];
-		expect(options.find((o) => o.name === 'next')!.routing?.send?.preSend).toContain(omitBlankNextCursor);
-	});
-	it('leaves a blank cursor out, so a paging loop can start on the first page', async () => {
-		for (const next of ['', '   ', undefined, null]) {
-			const result = await run({ next, status: 'active' });
-			expect(result.qs).toEqual({ status: 'active' });
-		}
-	});
-	it('sends a filled-in cursor, trimmed', async () => {
-		expect((await run({ next: ' cursor-2\n' })).qs).toEqual({ next: 'cursor-2' });
-		expect((await run()).qs).toBeUndefined();
 	});
 });
 

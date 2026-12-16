@@ -1,4 +1,11 @@
-import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
+import {
+	NodeConnectionTypes,
+	type INodeProperties,
+	type INodePropertyOptions,
+	type INodeType,
+	type INodeTypeDescription,
+} from 'n8n-workflow';
+import { throwOnApiError } from './resources/apiError';
 import { postDescription } from './resources/post';
 import { historyDescription } from './resources/history';
 import { analyticsDescription } from './resources/analytics';
@@ -22,6 +29,29 @@ import { adAudienceDescription } from './resources/adAudience';
 import { adDelegationDescription } from './resources/adDelegation';
 import { adTargetingDescription } from './resources/adTargeting';
 import { googleAdsCampaignDescription } from './resources/googleAdsCampaign';
+
+/**
+ * Puts the API error check first in every operation's postReceive. The node
+ * asks n8n not to throw on an HTTP error status (`ignoreHttpStatusErrors`), so
+ * every operation must run the check, or an error response would be output as
+ * data.
+ */
+function withErrorCheck(properties: INodeProperties[]): INodeProperties[] {
+	return properties.map((property) => {
+		if (property.name !== 'operation' || !property.options) return property;
+		const options = (property.options as INodePropertyOptions[]).map((option) => ({
+			...option,
+			routing: {
+				...option.routing,
+				output: {
+					...option.routing?.output,
+					postReceive: [throwOnApiError, ...(option.routing?.output?.postReceive ?? [])],
+				},
+			},
+		}));
+		return { ...property, options };
+	});
+}
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -51,8 +81,10 @@ export class Ayrshare implements INodeType {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
 			},
+			// error responses reach throwOnApiError, which shows the API's details
+			ignoreHttpStatusErrors: true,
 		},
-		properties: [
+		properties: withErrorCheck([
 			{
 				displayName: 'Resource',
 				name: 'resource',
@@ -177,6 +209,6 @@ export class Ayrshare implements INodeType {
 			...adDelegationDescription,
 			...adTargetingDescription,
 			...googleAdsCampaignDescription,
-		],
+		]),
 	};
 }

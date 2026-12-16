@@ -1,6 +1,21 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
+import { metaPaginationNext, paginateList, returnAllFields, type ListConfig } from '../listOutput';
+
+const PLATFORM_HISTORY_LIST: ListConfig = {
+	results: 'posts',
+	// the docs advise at most 100: Facebook and Instagram can fail above that
+	pageSize: { param: 'limit', max: 100 },
+	cursor: { param: 'next', next: metaPaginationNext },
+};
+
+const HISTORY_LIST: ListConfig = {
+	results: 'history',
+	pageSize: { param: 'limit', max: 1000 },
+	// with no posts in range the API answers HTTP 400, code 221, inside `history`
+	noResults: (body) => (body.history as IDataObject | undefined)?.code === 221,
+};
 
 const showOnlyForHistory = {
 	resource: ['history'],
@@ -49,7 +64,11 @@ export const historyDescription: INodeProperties[] = [
 						url: `=/history/${pathParameter('platform')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList(PLATFORM_HISTORY_LIST),
 					},
 				},
 			},
@@ -81,6 +100,12 @@ export const historyDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/history',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList(HISTORY_LIST),
 					},
 				},
 			},
@@ -153,6 +178,7 @@ export const historyDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('history', ['getAll', 'getByPlatform']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
@@ -189,22 +215,6 @@ export const historyDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'lastDays',
-					},
-				},
-			},
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: {
-					minValue: 1,
-				},
-				default: 50,
-				description: 'Max number of results to return',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'limit',
 					},
 				},
 			},

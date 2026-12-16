@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { joinKeyedLists, paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForUser = {
 	resource: ['user'],
@@ -48,6 +49,12 @@ export const userDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/user/lookups',
 					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: joinKeyedLists('platform') }),
+					},
 				},
 			},
 			{
@@ -59,6 +66,12 @@ export const userDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/user/details/pinterest',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'pinterest' }),
 					},
 				},
 			},
@@ -101,6 +114,7 @@ export const userDescription: INodeProperties[] = [
 		],
 		default: 'get',
 	},
+	...returnAllFields('user', ['getLookups', 'getPinterestBoards']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',

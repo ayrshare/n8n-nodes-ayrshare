@@ -1,5 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
+import { metaPaginationNext, paginateList, returnAllFields, type ListConfig } from '../listOutput';
+
+const ACTIVITY_LIST: ListConfig = {
+	results: 'activity',
+	pageSize: { param: 'limit', max: 100 },
+	cursor: { param: 'next', next: metaPaginationNext },
+};
 
 const showOnlyForAutomation = {
 	resource: ['automation'],
@@ -68,7 +75,11 @@ export const automationDescription: INodeProperties[] = [
 						url: `=/automations/${pathParameter('automationId')}/activity`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList(ACTIVITY_LIST),
 					},
 				},
 			},
@@ -81,6 +92,12 @@ export const automationDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/automations',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'automations' }),
 					},
 				},
 			},
@@ -199,6 +216,7 @@ export const automationDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('automation', ['getActivity', 'getAll']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
