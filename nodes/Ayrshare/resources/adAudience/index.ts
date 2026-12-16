@@ -1,13 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { returnAllFields } from '../listOutput';
-import {
-	adNetworkField,
-	adsReadOperation,
-	adsShow,
-	NEXT_CURSOR,
-	query,
-	type AdNetwork,
-} from '../ad/shared';
+import { metaPaginationNext, returnAllFields } from '../listOutput';
+import { adNetworkField, adsReadOperation, adsShow, query, type AdNetwork } from '../ad/shared';
 
 const RESOURCE = 'adAudience';
 
@@ -33,7 +26,7 @@ export const adAudienceDescription: INodeProperties[] = [
 				'Get many ad audiences',
 				'Get the custom audiences in an ad account. Read only.',
 				[],
-				{ results: 'audiences', cursor: NEXT_CURSOR },
+				{ results: 'audiences', cursor: { param: 'next', next: metaPaginationNext } },
 			),
 		],
 		default: 'getAll',

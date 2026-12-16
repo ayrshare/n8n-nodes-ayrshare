@@ -1,11 +1,10 @@
 import type { IDataObject, INodeProperties } from 'n8n-workflow';
-import { limitField, returnAllFields, type ListConfig } from '../listOutput';
+import { limitField, metaPaginationNext, returnAllFields, type ListConfig } from '../listOutput';
 import {
 	adNetworkField,
 	adsReadOperation as getOperation,
 	adsShow,
 	CAMPAIGN_FILTER_NETWORKS,
-	NEXT_CURSOR,
 	omitBlankIds,
 	onlyFor,
 	query,
@@ -119,7 +118,7 @@ const statusOptions: INodeProperties[] = STATUS_GROUPS.map(([name, networks, val
 	routing: query('status'),
 }));
 
-// Google lists the accounts it can't use apart, with the reason; they are output too.
+// Google and YouTube list the accounts they can't use apart, with the reason; they are output too.
 function accountResults(body: IDataObject): unknown[] {
 	const available = Array.isArray(body.adAccounts) ? body.adAccounts : [];
 	const unavailable = Array.isArray(body.unavailableAccounts) ? body.unavailableAccounts : [];
@@ -137,15 +136,15 @@ function accountResults(body: IDataObject): unknown[] {
 const MAX_ADS = 300;
 
 const LISTS: Record<string, ListConfig> = {
-	getAccounts: { results: accountResults, cursor: NEXT_CURSOR },
+	getAccounts: { results: accountResults, cursor: { param: 'next', next: metaPaginationNext } },
 	getAds: { results: 'ads', pageSize: { param: 'limit', max: MAX_ADS } },
 	getCampaigns: {
 		results: 'campaigns',
-		cursor: NEXT_CURSOR,
+		cursor: { param: 'next', next: metaPaginationNext },
 		pageSize: { param: 'limit', max: 100 },
 	},
 	getHistory: { results: 'history', pageSize: { param: 'limit', max: MAX_ADS } },
-	getInsights: { results: 'insights', cursor: NEXT_CURSOR },
+	getInsights: { results: 'insights', cursor: { param: 'next', next: metaPaginationNext } },
 };
 
 export const adDescription: INodeProperties[] = [

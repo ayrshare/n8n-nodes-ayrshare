@@ -1,6 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { paginateList, returnAllFields } from '../listOutput';
-import { NEXT_CURSOR } from '../ad/shared';
+import { metaPaginationNext, paginateList, returnAllFields } from '../listOutput';
 
 const RESOURCE = 'adDelegation';
 
@@ -24,7 +23,7 @@ export const adDelegationDescription: INodeProperties[] = [
 					operations: {
 						pagination: paginateList({
 							results: 'delegations',
-							cursor: NEXT_CURSOR,
+							cursor: { param: 'next', next: metaPaginationNext },
 							pageSize: { param: 'limit', max: 500 },
 						}),
 					},

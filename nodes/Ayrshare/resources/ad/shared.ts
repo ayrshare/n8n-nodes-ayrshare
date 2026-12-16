@@ -6,7 +6,7 @@ import {
 	type INodePropertyOptions,
 } from 'n8n-workflow';
 import { isBlank, omitBlankQuery, type PreSend } from '../blankQuery';
-import { metaPaginationNext, paginateList, type ListConfig } from '../listOutput';
+import { paginateList, type ListConfig } from '../listOutput';
 import { pathParameter, validateRequestPath } from '../requestPath';
 
 export type AdNetwork =
@@ -106,9 +106,6 @@ export function adsReadOperation(
 		},
 	};
 }
-
-/** The `meta.pagination.next` cursor of the Ads lists that page, sent back as `next`. */
-export const NEXT_CURSOR: ListConfig['cursor'] = { param: 'next', next: metaPaginationNext };
 
 /**
  * Asks for the largest page on networks that take a page size but return no

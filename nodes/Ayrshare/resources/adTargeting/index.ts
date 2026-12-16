@@ -1,11 +1,10 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { firstList, limitField, returnAllFields } from '../listOutput';
+import { firstList, limitField, metaPaginationNext, returnAllFields } from '../listOutput';
 import {
 	adNetworkField,
 	adsReadOperation as getOperation,
 	adsShow,
 	largestPageOn,
-	NEXT_CURSOR,
 	onlyFor,
 	query,
 	requireAccountForCategories,
@@ -62,7 +61,10 @@ export const adTargetingDescription: INodeProperties[] = [
 				'Search interests to target',
 				'Find interest IDs to target an ad at. Read only.',
 				[requireAccountForCategories, largestPageOn(['tiktok'], SEARCH_PAGE.max)],
-				{ results: firstList(['interests', 'results']), cursor: NEXT_CURSOR },
+				{
+					results: firstList(['interests', 'results']),
+					cursor: { param: 'next', next: metaPaginationNext },
+				},
 			),
 			getOperation(
 				'Search Regions',

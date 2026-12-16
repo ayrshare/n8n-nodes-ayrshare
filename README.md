@@ -105,7 +105,8 @@ Turn on **Return All** to get every result. On History → Get by Platform, Mess
 - History → Get Many has no page cursor, so Return All asks for the API's maximum of 1,000 posts. Without **Last Days** or a date range, it returns the newest posts of any age. With a Limit over 25 the API can return results up to a minute old, so set Limit to 25 or less to see a post made seconds ago.
 - Media → Search Instagram Audio and Brand → Search Keyword take only Limit, up to 100, and make one request.
 - Ad → Get Boosted Ads and Get Ad History take only Limit, up to 300, and Ad Targeting → Search Cities and Search Regions take only Limit, up to 100. Each makes one request, since the API returns one page with no cursor.
-- Ad → Get Ad Accounts on Google outputs the accounts it can't use too, with `unavailable: true` and the reason.
+- Ad → Get Ad Accounts on Google and YouTube outputs the accounts it can't use too, with `unavailable: true` and the reason.
+- Ad Targeting → Search Interests on TikTok asks for the API's maximum of 100 interests in one request. Reddit and Snapchat return one page, so Return All makes one request there.
 - Comment → Get Many joins the comments of every network into one list and adds a `platform` field to each. A network that failed, such as an expired Instagram story, is output as an item with `status: "error"` and its `platform`. Limit counts comments only, so a failed network is always output. If every network failed, the node throws the error. Likewise, User → Get Lookups items get `platform`, Webhook → Get History items get `action`, and Auto-Schedule → List items get the schedule's `title`.
 - Webhook → List outputs one item with the profile's webhook URLs, or one item per webhook with **All Webhooks** on.
 - Summary fields of the response, such as `count`, `lastUpdated` and a review's `averageRating`, aren't output. For the raw response, call the endpoint with n8n's HTTP Request node and the Ayrshare credential.

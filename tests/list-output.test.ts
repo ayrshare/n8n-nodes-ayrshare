@@ -696,7 +696,15 @@ const EMPTY: Array<[string, string, unknown]> = [
 		'getCampaigns',
 		{ status: 'success', campaigns: [], meta: { pagination: { hasMore: false } } },
 	],
-	['ad', 'getHistory', { status: 'success', history: [], warnings: ['No ads'] }],
+	[
+		'ad',
+		'getHistory',
+		{
+			status: 'success',
+			history: [],
+			warnings: [{ action: 'history', status: 'error', code: 401, message: 'No ads' }],
+		},
+	],
 	['ad', 'getInsights', { status: 'success', insights: [], count: 0 }],
 	['adAudience', 'getAll', { status: 'success', audiences: [] }],
 	['adDelegation', 'getAll', { delegations: [], meta: { pagination: { hasMore: false } } }],
@@ -708,7 +716,7 @@ const EMPTY: Array<[string, string, unknown]> = [
 
 // Brand Search Keyword takes 10 to 100 tweets
 
-// search operations whose API returns one capped page: Limit only, no Return All
+// operations whose API returns one capped page: Limit only, no Return All
 const LIMIT_ONLY = [
 	'media:searchInstagramAudio',
 	'brand:searchKeyword',
@@ -836,19 +844,27 @@ describe('list operations', () => {
 	});
 
 	it.each([
-		['media', 'searchInstagramAudio'],
-		['brand', 'searchKeyword'],
+		['media', 'searchInstagramAudio', 100],
+		['brand', 'searchKeyword', 100],
+		['ad', 'getAds', 300],
+		['ad', 'getHistory', 300],
+		['adTargeting', 'searchCities', 100],
+		['adTargeting', 'searchRegions', 100],
 	])(
-		'%s %s sends Limit as the page size, up to 100, and makes one request',
-		async (resource, op) => {
+		'%s %s sends Limit as the page size, up to %i, and makes one request',
+		async (resource, op, max) => {
 			const limit = shownFields(resource, op).find((f) => f.name === 'limit')!;
-			expect(limit.typeOptions?.maxValue).toBe(100);
+			expect(limit.typeOptions?.maxValue).toBe(max);
 			expect(shownFields(resource, op).find((f) => f.name === 'returnAll')).toBeUndefined();
 			const { requests } = await runList(
 				pagination(resource, op),
 				() => ({
 					audio: [{ id: 1 }],
 					tweets: [{ id: 1 }],
+					ads: [{ id: 1 }],
+					history: [{ id: 1 }],
+					cities: [{ id: 1 }],
+					regions: [{ id: 1 }],
 					meta: { pagination: { hasMore: true, next: 'n' } },
 				}),
 				{ limit: 20 },
