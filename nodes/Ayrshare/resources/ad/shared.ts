@@ -1,4 +1,9 @@
-import type { INodeProperties, INodePropertyOptions } from 'n8n-workflow';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyOptions,
+} from 'n8n-workflow';
 import { pathParameter } from '../requestPath';
 
 export type AdNetwork =
@@ -77,3 +82,26 @@ export function onlyFor(networks: AdNetwork[]): INodeProperties['displayOptions'
 
 export const NEXT_PAGE_DESCRIPTION =
 	'The next value from the previous response, to get the next page of results';
+
+/**
+ * Leaves a blank IDs field out of the request and trims a filled one.
+ *
+ * n8n sends an empty top-level field as `ids=`, and the API rejects an empty
+ * `ids` (error 101). Get Insights at the Ad level is meant to work with IDs
+ * left empty and Account ID set instead.
+ */
+export async function omitBlankIds(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const qs = requestOptions.qs;
+	if (qs && 'ids' in qs) {
+		const ids = qs.ids === undefined || qs.ids === null ? '' : String(qs.ids).trim();
+		if (ids) {
+			qs.ids = ids;
+		} else {
+			delete qs.ids;
+		}
+	}
+	return requestOptions;
+}

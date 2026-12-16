@@ -1,12 +1,17 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import type { IExecuteSingleFunctions, INodeProperties, INodePropertyOptions } from 'n8n-workflow';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyOptions,
+} from 'n8n-workflow';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { pathParameter, validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
 import { AD_NETWORKS } from '../nodes/Ayrshare/resources/ad';
 import { AD_AUDIENCE_NETWORKS } from '../nodes/Ayrshare/resources/adAudience';
 import { AD_TARGETING_NETWORKS } from '../nodes/Ayrshare/resources/adTargeting';
-import { adNetworkField } from '../nodes/Ayrshare/resources/ad/shared';
+import { adNetworkField, omitBlankIds } from '../nodes/Ayrshare/resources/ad/shared';
 import readmeText from '../README.md?raw';
 import changelogText from '../CHANGELOG.md?raw';
 
@@ -367,5 +372,35 @@ describe('Ads docs', () => {
 			'Ad Delegation → Get Many and Google Ads Campaign → Get have no Network field',
 		);
 		expect(changelogText).toContain('none spend money');
+	});
+});
+
+describe('Get Insights IDs', () => {
+	const run = (qs?: Record<string, unknown>) =>
+		omitBlankIds.call(
+			{} as IExecuteSingleFunctions,
+			{
+				url: '/ads/facebook/insights',
+				qs,
+			} as IHttpRequestOptions,
+		);
+
+	it('runs whenever IDs is sent, on every network', () => {
+		const ids = fieldsFor('ad', 'getInsights').filter((p) => p.name === 'ids');
+		expect(ids).toHaveLength(2);
+		for (const f of ids) expect(f.routing?.send?.preSend).toContain(omitBlankIds);
+	});
+	it('leaves blank IDs out, since the API rejects ids= (code 101)', async () => {
+		for (const ids of ['', '   ', undefined, null]) {
+			const result = await run({ ids, level: 'ad', accountId: 'act_1' });
+			expect(result.qs).toEqual({ level: 'ad', accountId: 'act_1' });
+		}
+	});
+	it('sends filled-in IDs, trimmed', async () => {
+		expect((await run({ ids: ' 1,2\n', level: 'campaign' })).qs).toEqual({
+			ids: '1,2',
+			level: 'campaign',
+		});
+		expect((await run()).qs).toBeUndefined();
 	});
 });

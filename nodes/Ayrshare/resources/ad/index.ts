@@ -4,6 +4,7 @@ import {
 	adNetworkField,
 	adsUrl,
 	NEXT_PAGE_DESCRIPTION,
+	omitBlankIds,
 	onlyFor,
 	query,
 	type AdNetwork,
@@ -323,7 +324,7 @@ export const adDescription: INodeProperties[] = [
 		description:
 			'Comma-separated campaign, ad group or ad IDs from Google Ads Campaign → Create, up to 50',
 		displayOptions: show('getInsights', ['google']),
-		routing: query('ids'),
+		routing: { send: { type: 'query', property: 'ids', preSend: [omitBlankIds] } },
 	},
 	{
 		displayName: 'IDs',
@@ -341,7 +342,7 @@ export const adDescription: INodeProperties[] = [
 			'tiktok',
 			'youtube',
 		]),
-		routing: query('ids'),
+		routing: { send: { type: 'query', property: 'ids', preSend: [omitBlankIds] } },
 	},
 	{
 		displayName: 'Additional Fields',
