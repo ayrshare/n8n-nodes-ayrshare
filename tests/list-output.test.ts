@@ -22,6 +22,14 @@ type Pagination = (
 
 type Body = unknown;
 
+/** A canned error response. */
+class HttpError {
+	constructor(
+		readonly statusCode: number,
+		readonly body: unknown,
+	) {}
+}
+
 /** Runs a list operation's pagination against canned pages, and records each request. */
 async function runList(
 	config: ListConfig | Pagination,
@@ -33,12 +41,15 @@ async function runList(
 	let call = 0;
 	const request = vi.fn(async (_type: string, options: IHttpRequestOptions) => {
 		requests.push(options);
-		const body = typeof pages === 'function' ? pages(options.qs as IDataObject) : pages[call];
+		const page = typeof pages === 'function' ? pages(options.qs as IDataObject) : pages[call];
 		call++;
-		return body;
+		return page instanceof HttpError
+			? { statusCode: page.statusCode, body: page.body, headers: {} }
+			: { statusCode: 200, body: page, headers: {} };
 	});
 	const context = {
 		getNodeParameter: (name: string, fallback?: unknown) => parameters[name] ?? fallback,
+		getNode: () => ({ name: 'Ayrshare', type: 'CUSTOM.ayrshare', typeVersion: 1 }),
 		helpers: { httpRequestWithAuthentication: request },
 	} as unknown as IExecutePaginationFunctions;
 	const requestData = {
@@ -165,6 +176,29 @@ describe('paginateList', () => {
 		});
 		expect(empty.requests).toHaveLength(1);
 		expect(empty.items).toEqual([]);
+	});
+
+	it('reads error responses itself and throws them with the API message', async () => {
+		const { requests } = await runList({ results: 'a' }, [{ a: [] }]);
+		expect(requests[0]).toMatchObject({ ignoreHttpStatusErrors: true, returnFullResponse: true });
+		await expect(
+			runList({ results: 'a' }, [
+				new HttpError(403, { status: 'error', code: 3, message: 'No access' }),
+			]),
+		).rejects.toMatchObject({ httpCode: '403', description: 'No access' });
+		await expect(
+			runList({ results: 'a' }, [new HttpError(502, '<html>Bad gateway</html>')]),
+		).rejects.toMatchObject({
+			httpCode: '502',
+		});
+	});
+
+	it('gives no items for an error response that only means nothing was found', async () => {
+		const config: ListConfig = { results: 'a', noResults: (body) => body.code === 221 };
+		expect((await runList(config, [new HttpError(400, { code: 221 })])).items).toEqual([]);
+		await expect(runList(config, [new HttpError(400, { code: 101 })])).rejects.toMatchObject({
+			httpCode: '400',
+		});
 	});
 
 	it('drops a blank cursor a caller left in the query', async () => {
@@ -344,7 +378,7 @@ const SPLITS: Array<[string, string, unknown, IDataObject[]]> = [
 
 // [resource, operation, a response with no results]
 const EMPTY: Array<[string, string, unknown]> = [
-	['history', 'getAll', { history: { status: 'error', code: 221 }, count: 0 }],
+	['history', 'getAll', new HttpError(400, { history: { status: 'error', code: 221 }, count: 0 })],
 	[
 		'history',
 		'getByPlatform',

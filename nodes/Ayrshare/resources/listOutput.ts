@@ -1,10 +1,13 @@
-import type {
-	DeclarativeRestApiSettings,
-	IDataObject,
-	IExecutePaginationFunctions,
-	IHttpRequestOptions,
-	INodeExecutionData,
-	INodeProperties,
+import {
+	NodeApiError,
+	type DeclarativeRestApiSettings,
+	type IDataObject,
+	type IExecutePaginationFunctions,
+	type IHttpRequestOptions,
+	type IN8nHttpFullResponse,
+	type INodeExecutionData,
+	type INodeProperties,
+	type JsonObject,
 } from 'n8n-workflow';
 
 /**
@@ -28,6 +31,11 @@ export interface ListConfig {
 	pageSize?: { param: string; max: number };
 	/** The response's next-page cursor and the query parameter that sends it back. */
 	cursor?: { param: string; next: (body: IDataObject) => unknown };
+	/**
+	 * For an endpoint that answers "nothing found" with an HTTP error: true
+	 * when an error response only means there are no results.
+	 */
+	noResults?: (body: IDataObject) => boolean;
 }
 
 type ResultOptions = DeclarativeRestApiSettings.ResultOptions;
@@ -81,7 +89,9 @@ function nextCursor(config: ListConfig, body: unknown): string | undefined {
  *
  * It sends the request itself, rather than through `makeRoutingRequest`,
  * because n8n turns a JSON array into one item per element, which can't be
- * told apart from an object once a list has one element.
+ * told apart from an object once a list has one element. It reads error
+ * responses too, so an endpoint that answers "nothing found" with an HTTP
+ * error (see `noResults`) gives no items. Any other error response is thrown.
  */
 export function paginateList(config: ListConfig) {
 	return async function (
@@ -103,11 +113,27 @@ export function paginateList(config: ListConfig) {
 				if (cursor) qs[config.cursor.param] = cursor;
 				else delete qs[config.cursor.param];
 			}
-			const body: unknown = await this.helpers.httpRequestWithAuthentication.call(
+			const response = (await this.helpers.httpRequestWithAuthentication.call(
 				this,
 				CREDENTIAL_TYPE,
-				{ ...requestData.options, qs } as IHttpRequestOptions,
-			);
+				{
+					...requestData.options,
+					qs,
+					ignoreHttpStatusErrors: true,
+					returnFullResponse: true,
+				} as IHttpRequestOptions,
+			)) as IN8nHttpFullResponse;
+			const body: unknown = response.body;
+			if (response.statusCode >= 400) {
+				if (!(isObject(body) && config.noResults?.(body))) {
+					throw new NodeApiError(
+						this.getNode(),
+						(isObject(body) ? body : { message: String(body ?? '') }) as JsonObject,
+						{ httpCode: String(response.statusCode) },
+					);
+				}
+				break;
+			}
 			const page = extractResults(config, body);
 			results.push(...page);
 

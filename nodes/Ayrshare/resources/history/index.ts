@@ -1,4 +1,4 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
 import { metaPaginationNext, paginateList, returnAllFields, type ListConfig } from '../listOutput';
@@ -12,6 +12,8 @@ const PLATFORM_HISTORY_LIST: ListConfig = {
 const HISTORY_LIST: ListConfig = {
 	results: 'history',
 	pageSize: { param: 'limit', max: 1000 },
+	// with no posts in range the API answers HTTP 400, code 221, inside `history`
+	noResults: (body) => (body.history as IDataObject | undefined)?.code === 221,
 };
 
 const showOnlyForHistory = {
