@@ -1,5 +1,4 @@
 import {
-	NodeApiError,
 	NodeOperationError,
 	type DeclarativeRestApiSettings,
 	type IDataObject,
@@ -8,9 +7,9 @@ import {
 	type IN8nHttpFullResponse,
 	type INodeExecutionData,
 	type INodeProperties,
-	type JsonObject,
 	sleep,
 } from 'n8n-workflow';
+import { apiError } from './apiError';
 
 /**
  * How a list operation's response holds its results and how it pages.
@@ -133,7 +132,7 @@ function nextCursor(config: ListConfig, body: unknown): string | undefined {
  * error (see `noResults`) gives no items. When the API asks for a pause
  * (`retryAfterSeconds`), it waits and goes on, for up to `MAX_TOTAL_PAUSE_SECONDS`
  * in all; after that it returns the results read so far. Any other error
- * response is thrown.
+ * response is thrown with the API's message, details and error code.
  *
  * The operation's preSend hooks, such as the path checks, have already run on
  * `requestData` before n8n calls this function, so they still apply here.
@@ -193,11 +192,7 @@ export function paginateList(config: ListConfig) {
 					results.push(...pending);
 					if (results.length) break;
 				}
-				throw new NodeApiError(
-					this.getNode(),
-					(isObject(body) ? body : { message: String(body ?? '') }) as JsonObject,
-					{ httpCode: String(response.statusCode) },
-				);
+				throw await apiError(this, body, response.statusCode);
 			}
 			const failures = isObject(body) ? (config.errors?.(body) ?? []) : [];
 			const found = extractResults(config, body);
@@ -209,9 +204,7 @@ export function paginateList(config: ListConfig) {
 			const failed = isObject(body) && body.status === 'error';
 			if (failed || (!found.length && (holdsApiError(body) || (failures.length && !partial)))) {
 				if (isObject(body) && config.noResults?.(body)) break;
-				throw new NodeApiError(this.getNode(), body as JsonObject, {
-					httpCode: String(response.statusCode),
-				});
+				throw await apiError(this, body, response.statusCode);
 			}
 			const page = [...found, ...failures];
 			const next = nextCursor(config, body);
