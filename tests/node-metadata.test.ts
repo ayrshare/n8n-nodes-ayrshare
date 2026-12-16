@@ -141,6 +141,17 @@ describe('post resource', () => {
 		expect(routingOf('post', 'get').url).toContain('/post/{{encodeURIComponent(String($parameter.postId).trim())}}');
 		expect(routingOf('post', 'retry')).toMatchObject({ method: 'PUT', url: '/post/retry' });
 	});
+
+	it('offers random post text and media on Post Create for testing', () => {
+		const extra = fieldsFor('post', 'create').find((f) => f.name === 'additionalFields')!;
+		const options = extra.options as INodeProperties[];
+		expectAlphabetized(options);
+		for (const name of ['randomPost', 'randomMediaUrl']) {
+			const option = options.find((o) => o.name === name)!;
+			expect(option).toMatchObject({ type: 'boolean', default: false });
+			expect(option.routing?.send).toEqual({ type: 'body', property: name });
+		}
+	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('post')));
 });
 

@@ -6,7 +6,7 @@ Initial release: 82 operations across 17 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update. Create can use random post text and a random image for testing
 - **History**: Get, Get by Platform, Get by Social ID, Get Many (date/status/limit filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply

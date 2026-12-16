@@ -85,6 +85,34 @@ export const postCreateDescription: INodeProperties[] = [
 				},
 			},
 			{
+				displayName: 'Random Media',
+				name: 'randomMediaUrl',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to attach a random image, for testing. Media URLs is ignored when this is on.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'randomMediaUrl',
+					},
+				},
+			},
+			{
+				displayName: 'Random Post Text',
+				name: 'randomPost',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to post random text, for testing. Post Text is ignored when this is on, so any value there works.',
+				routing: {
+					send: {
+						type: 'body',
+						property: 'randomPost',
+					},
+				},
+			},
+			{
 				displayName: 'Schedule Date',
 				name: 'scheduleDate',
 				type: 'dateTime',
