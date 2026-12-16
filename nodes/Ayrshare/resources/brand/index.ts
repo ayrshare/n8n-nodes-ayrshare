@@ -1,5 +1,11 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
+import { firstList, limitField, paginateList, returnAllFields, type ListConfig } from '../listOutput';
+
+const KEYWORD_SEARCH_LIST: ListConfig = {
+	results: 'tweets',
+	pageSize: { param: 'limit', max: 100 },
+};
 
 const showOnlyForBrand = {
 	resource: ['brand'],
@@ -37,6 +43,12 @@ export const brandDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/listen/keyword',
 					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList(KEYWORD_SEARCH_LIST),
+					},
 				},
 			},
 			{
@@ -50,7 +62,11 @@ export const brandDescription: INodeProperties[] = [
 						url: `=/brand/search/${pathParameter('platform')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList({ results: firstList(['facebook', 'linkedin']) }),
 					},
 				},
 			},
@@ -223,35 +239,6 @@ export const brandDescription: INodeProperties[] = [
 			},
 		},
 	},
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: {
-			show: {
-				resource: ['brand'],
-				operation: ['searchKeyword'],
-			},
-		},
-		options: [
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: {
-					minValue: 1,
-				},
-				default: 50,
-				description: 'Max number of results to return',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'limit',
-					},
-				},
-			},
-		],
-	},
+	limitField('brand', ['searchKeyword'], 100),
+	...returnAllFields('brand', ['searchPages']),
 ];

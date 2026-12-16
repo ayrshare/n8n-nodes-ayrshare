@@ -7,7 +7,7 @@ Initial release: 95 operations across 18 resources.
 ### Resources
 
 - **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent
-- **History**: Get, Get by Platform, Get by Social ID, Get Many (date/status/limit filters)
+- **History**: Get, Get by Platform, Get by Social ID, Get Many (date and status filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
 - **Media**: Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize, Search Instagram Audio, Upload, Verify URL
@@ -24,6 +24,12 @@ Initial release: 95 operations across 18 resources.
 - **Review**: Delete Reply, Get, Get Many, Reply
 - **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post
 - **Webhook**: Get History, List, Register, Rotate Signing Secret, Unregister
+
+### Lists
+
+- List operations output one item per result, and an empty list outputs no items and no error
+- Return All and Limit on every list operation. Return All follows the API's page cursor on History Get by Platform, Message Get Many, Automation Get Activity and Profile Get Many
+- Comment Get Many joins every network's comments into one list, with a `platform` field on each
 
 ### Credential
 

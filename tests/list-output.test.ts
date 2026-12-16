@@ -1,0 +1,504 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+	DeclarativeRestApiSettings,
+	IDataObject,
+	IExecutePaginationFunctions,
+	IHttpRequestOptions,
+	INodeProperties,
+	INodePropertyOptions,
+	INodePropertyRouting,
+} from 'n8n-workflow';
+import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
+import {
+	extractResults,
+	paginateList,
+	type ListConfig,
+} from '../nodes/Ayrshare/resources/listOutput';
+
+type Pagination = (
+	this: IExecutePaginationFunctions,
+	requestData: DeclarativeRestApiSettings.ResultOptions,
+) => Promise<Array<{ json: IDataObject }>>;
+
+type Body = unknown;
+
+/** Runs a list operation's pagination against canned pages, and records each request. */
+async function runList(
+	config: ListConfig | Pagination,
+	pages: Body[] | ((qs: IDataObject) => Body),
+	parameters: IDataObject = {},
+	qs: IDataObject = {},
+) {
+	const requests: IHttpRequestOptions[] = [];
+	let call = 0;
+	const request = vi.fn(async (_type: string, options: IHttpRequestOptions) => {
+		requests.push(options);
+		const body = typeof pages === 'function' ? pages(options.qs as IDataObject) : pages[call];
+		call++;
+		return body;
+	});
+	const context = {
+		getNodeParameter: (name: string, fallback?: unknown) => parameters[name] ?? fallback,
+		helpers: { httpRequestWithAuthentication: request },
+	} as unknown as IExecutePaginationFunctions;
+	const requestData = {
+		options: { url: '/x', method: 'GET', qs },
+		preSend: [],
+		postReceive: [],
+	} as unknown as DeclarativeRestApiSettings.ResultOptions;
+	const paginate = typeof config === 'function' ? config : paginateList(config);
+	const items = await paginate.call(context, requestData);
+	return { items: items.map((i) => i.json), requests, credentialType: request.mock.calls[0]?.[0] };
+}
+
+const cursorConfig: ListConfig = {
+	results: 'messages',
+	pageSize: { param: 'limit', max: 2 },
+	cursor: { param: 'next', next: (body) => (body.meta as IDataObject)?.next },
+};
+
+describe('extractResults', () => {
+	it('reads a list key, a dot path, a function, or the body itself', () => {
+		expect(extractResults({ results: 'a' }, { a: [1, 2] })).toEqual([1, 2]);
+		expect(extractResults({ results: 'a.b' }, { a: { b: [{ x: 1 }] } })).toEqual([{ x: 1 }]);
+		expect(extractResults({ results: (b) => [b.x] }, { x: 3 })).toEqual([3]);
+		expect(extractResults({}, [{ x: 1 }])).toEqual([{ x: 1 }]);
+	});
+
+	it('gives no results for a missing, empty or wrong-type list', () => {
+		expect(extractResults({ results: 'a' }, {})).toEqual([]);
+		expect(extractResults({ results: 'a' }, { a: [] })).toEqual([]);
+		expect(extractResults({ results: 'a' }, { a: 'text' })).toEqual([]);
+		expect(extractResults({ results: 'a.b' }, { a: null })).toEqual([]);
+		expect(extractResults({}, { not: 'a list' })).toEqual([]);
+		expect(extractResults({ results: 'a' }, [{ a: 1 }])).toEqual([]);
+	});
+});
+
+describe('paginateList', () => {
+	it('returns one item per result and sends with the Ayrshare credential', async () => {
+		const { items, credentialType } = await runList({ results: 'posts' }, [
+			{ status: 'success', count: 2, posts: [{ id: 'a' }, { id: 'b' }] },
+		]);
+		expect(items).toEqual([{ id: 'a' }, { id: 'b' }]);
+		expect(credentialType).toBe('ayrshareApi');
+	});
+
+	it('returns no items and no error for an empty list', async () => {
+		const { items } = await runList({ results: 'posts' }, [{ status: 'success', posts: [] }]);
+		expect(items).toEqual([]);
+	});
+
+	it('splits a bare array, including a one-element array', async () => {
+		expect((await runList({}, [[{ id: 'a' }]])).items).toEqual([{ id: 'a' }]);
+		expect((await runList({}, [[]])).items).toEqual([]);
+	});
+
+	it('puts a result that is not an object under value', async () => {
+		const { items } = await runList({ results: 'ids' }, [{ ids: ['x', 'y'] }]);
+		expect(items).toEqual([{ value: 'x' }, { value: 'y' }]);
+	});
+
+	it('applies Limit to a list without paging', async () => {
+		const { items, requests } = await runList({}, [[1, 2, 3, 4].map((id) => ({ id }))], {
+			returnAll: false,
+			limit: 3,
+		});
+		expect(items).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+		expect(requests).toHaveLength(1);
+	});
+
+	it('keeps the other query parameters on every page', async () => {
+		const { requests } = await runList(
+			cursorConfig,
+			[
+				{ messages: [{ id: 1 }, { id: 2 }], meta: { next: 'c1' } },
+				{ messages: [{ id: 3 }], meta: {} },
+			],
+			{ returnAll: true },
+			{ conversationId: 'abc' },
+		);
+		expect(requests.map((r) => r.qs)).toEqual([
+			{ conversationId: 'abc', limit: 2 },
+			{ conversationId: 'abc', limit: 2, next: 'c1' },
+		]);
+	});
+
+	it('follows the cursor until there are no more pages with Return All', async () => {
+		const { items, requests } = await runList(
+			cursorConfig,
+			[
+				{ messages: [{ id: 1 }, { id: 2 }], meta: { next: 'c1' } },
+				{ messages: [{ id: 3 }, { id: 4 }], meta: { next: 'c2' } },
+				{ messages: [{ id: 5 }], meta: { next: '' } },
+			],
+			{ returnAll: true },
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2, 3, 4, 5]);
+		expect(requests).toHaveLength(3);
+	});
+
+	it('stops once it has Limit results, and asks only for what it still needs', async () => {
+		const { items, requests } = await runList(
+			cursorConfig,
+			[
+				{ messages: [{ id: 1 }, { id: 2 }], meta: { next: 'c1' } },
+				{ messages: [{ id: 3 }], meta: { next: 'c2' } },
+			],
+			{ returnAll: false, limit: 3 },
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2, 3]);
+		expect(requests.map((r) => (r.qs as IDataObject).limit)).toEqual([2, 1]);
+	});
+
+	it('stops on an empty page or a repeated cursor, so it cannot loop', async () => {
+		const repeat = await runList(
+			cursorConfig,
+			() => ({ messages: [{ id: 1 }], meta: { next: 'same' } }),
+			{
+				returnAll: true,
+			},
+		);
+		expect(repeat.requests).toHaveLength(2);
+		const empty = await runList(cursorConfig, [{ messages: [], meta: { next: 'c1' } }], {
+			returnAll: true,
+		});
+		expect(empty.requests).toHaveLength(1);
+		expect(empty.items).toEqual([]);
+	});
+
+	it('drops a blank cursor a caller left in the query', async () => {
+		const { requests } = await runList(
+			cursorConfig,
+			[{ messages: [] }],
+			{ returnAll: true },
+			{ next: '' },
+		);
+		expect(requests[0].qs).not.toHaveProperty('next');
+	});
+});
+
+const props = new Ayrshare().description.properties;
+
+function listOperation(resource: string, value: string) {
+	const field = props.find(
+		(p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes(resource),
+	)!;
+	const option = (
+		field.options as Array<INodePropertyOptions & { routing?: INodePropertyRouting }>
+	).find((o) => o.value === value)!;
+	return option.routing!;
+}
+
+function shownFields(resource: string, op: string): INodeProperties[] {
+	return props.filter(
+		(p) =>
+			p.displayOptions?.show?.resource?.includes(resource) &&
+			p.displayOptions?.show?.operation?.includes(op),
+	);
+}
+
+function pagination(resource: string, op: string): Pagination {
+	return listOperation(resource, op).operations!.pagination as unknown as Pagination;
+}
+
+// [resource, operation, a response, the items it gives]
+const SPLITS: Array<[string, string, unknown, IDataObject[]]> = [
+	[
+		'history',
+		'getAll',
+		{ history: [{ id: 'a' }, { id: 'b' }], count: 2, refId: 'r' },
+		[{ id: 'a' }, { id: 'b' }],
+	],
+	[
+		'history',
+		'getByPlatform',
+		{ status: 'success', posts: [{ id: 'a' }], meta: { pagination: { hasMore: false } } },
+		[{ id: 'a' }],
+	],
+	[
+		'comments',
+		'getAll',
+		{
+			facebook: [{ commentId: '1' }],
+			instagram: [{ commentId: '2' }],
+			status: 'success',
+			id: 'p',
+			errors: [{ code: 1 }],
+		},
+		[
+			{ platform: 'facebook', commentId: '1' },
+			{ platform: 'instagram', commentId: '2' },
+		],
+	],
+	['media', 'getAll', [{ fileName: 'a.png' }], [{ fileName: 'a.png' }]],
+	[
+		'media',
+		'searchInstagramAudio',
+		{ status: 'success', query: 'q', audio: [{ id: '1' }] },
+		[{ id: '1' }],
+	],
+	[
+		'profiles',
+		'getAll',
+		{ profiles: [{ title: 'A' }], count: 1, pagination: { hasMore: false } },
+		[{ title: 'A' }],
+	],
+	['user', 'getLookups', { x: [{ userName: 'a' }] }, [{ platform: 'x', userName: 'a' }]],
+	['user', 'getPinterestBoards', { pinterest: [{ name: 'Board' }] }, [{ name: 'Board' }]],
+	['autoSchedule', 'getPending', { status: 'success', posts: [{ id: 'p' }] }, [{ id: 'p' }]],
+	[
+		'autoSchedule',
+		'list',
+		{
+			status: 'success',
+			schedules: { Morning: { schedule: ['13:05Z'] }, Evening: { schedule: ['22:00Z'] } },
+		},
+		[
+			{ title: 'Morning', schedule: ['13:05Z'] },
+			{ title: 'Evening', schedule: ['22:00Z'] },
+		],
+	],
+	[
+		'webhook',
+		'getHistory',
+		{ social: [{ id: 1 }], scheduled: [{ id: 2 }] },
+		[
+			{ action: 'social', id: 1 },
+			{ action: 'scheduled', id: 2 },
+		],
+	],
+	[
+		'webhook',
+		'list',
+		{ social: 'https://example.com/hook', status: 'success' },
+		[{ social: 'https://example.com/hook', status: 'success' }],
+	],
+	[
+		'webhook',
+		'list',
+		{ webhooks: [{ action: 'social' }, { action: 'feed' }] },
+		[{ action: 'social' }, { action: 'feed' }],
+	],
+	[
+		'message',
+		'getAll',
+		{ status: 'success', messages: [{ id: 'm' }], meta: { pagination: { hasMore: false } } },
+		[{ id: 'm' }],
+	],
+	[
+		'message',
+		'getAll',
+		{ status: 'success', conversationIds: ['c1'], converstationsDetails: [{ id: 'c1' }] },
+		[{ id: 'c1' }],
+	],
+	['message', 'getAll', { status: 'success', conversationIds: ['c1'] }, [{ value: 'c1' }]],
+	[
+		'review',
+		'getAll',
+		{ gmb: [{ reviewId: 'r' }], averageRating: '4.50', totalReviewCount: 1 },
+		[{ reviewId: 'r' }],
+	],
+	['review', 'getAll', { facebook: [{ id: 'r' }] }, [{ id: 'r' }]],
+	['automation', 'getAll', { status: 'success', automations: [{ id: 'a' }] }, [{ id: 'a' }]],
+	[
+		'automation',
+		'getActivity',
+		{ status: 'success', activity: [{ id: 'e' }], meta: { pagination: { hasMore: false } } },
+		[{ id: 'e' }],
+	],
+	['feed', 'getAll', { status: 'success', feeds: [{ id: 'f' }] }, [{ id: 'f' }]],
+	['hashtag', 'recommend', { keyword: 'k', recommendations: [{ name: '#k' }] }, [{ name: '#k' }]],
+	[
+		'hashtag',
+		'search',
+		{ status: 'success', hashtag: { id: 'h' }, searchResults: [{ id: 's' }] },
+		[{ id: 's' }],
+	],
+	[
+		'brand',
+		'searchKeyword',
+		{
+			status: 'success',
+			tweets: [{ id: 't' }],
+			meta: { pagination: { hasMore: true, next: 'n' } },
+		},
+		[{ id: 't' }],
+	],
+	['brand', 'searchPages', { linkedin: [{ id: 'l' }] }, [{ id: 'l' }]],
+	[
+		'analytics',
+		'getYouTubePlaylists',
+		{ status: 'success', channelId: 'c', playLists: [{ id: 'p' }] },
+		[{ id: 'p' }],
+	],
+	[
+		'post',
+		'getInstagramCollaborators',
+		{ collaborators: [{ username: 'u' }] },
+		[{ username: 'u' }],
+	],
+	['post', 'getRedditFlair', { flairs: [{ id: 'f' }] }, [{ id: 'f' }]],
+	['post', 'getYouTubeCategories', { region: 'US', categories: [{ id: '1' }] }, [{ id: '1' }]],
+];
+
+// [resource, operation, a response with no results]
+const EMPTY: Array<[string, string, unknown]> = [
+	['history', 'getAll', { history: { status: 'error', code: 221 }, count: 0 }],
+	[
+		'history',
+		'getByPlatform',
+		{ status: 'success', posts: [], meta: { pagination: { hasMore: false } } },
+	],
+	['comments', 'getAll', { facebook: [], status: 'success' }],
+	['media', 'getAll', []],
+	['profiles', 'getAll', { profiles: [], count: 0, pagination: { hasMore: false } }],
+	['autoSchedule', 'list', { status: 'success', schedules: {} }],
+	['webhook', 'getHistory', {}],
+	['message', 'getAll', { status: 'success', messages: [] }],
+	['review', 'getAll', { gmb: [] }],
+	['feed', 'getAll', { status: 'success' }],
+	['hashtag', 'recommend', { keyword: 'k' }],
+];
+
+// search operations whose API returns one capped page: Limit only, no Return All
+const LIMIT_ONLY = ['searchInstagramAudio', 'searchKeyword'];
+
+const LIST_OPERATIONS = [...new Set(SPLITS.map(([resource, op]) => `${resource}:${op}`))].map(
+	(key) => key.split(':') as [string, string],
+);
+
+describe('list operations', () => {
+	it('covers every operation that has a pagination function', () => {
+		const withPagination = props
+			.filter((p) => p.name === 'operation')
+			.flatMap((p) =>
+				(p.options as Array<INodePropertyOptions & { routing?: INodePropertyRouting }>)
+					.filter((o) => o.routing?.operations?.pagination)
+					.map((o) => `${p.displayOptions!.show!.resource![0]}:${o.value}`),
+			);
+		expect(withPagination.sort()).toEqual(LIST_OPERATIONS.map((l) => l.join(':')).sort());
+	});
+
+	it.each(LIST_OPERATIONS)('%s %s always runs its pagination and offers Limit', (resource, op) => {
+		const routing = listOperation(resource, op);
+		expect(routing.send?.paginate).toBe(true);
+		expect(typeof routing.operations?.pagination).toBe('function');
+		const limit = shownFields(resource, op).find((f) => f.name === 'limit')!;
+		expect(limit).toMatchObject({ type: 'number', default: 50, typeOptions: { minValue: 1 } });
+	});
+
+	it.each(LIST_OPERATIONS.filter(([, op]) => !LIMIT_ONLY.includes(op)))(
+		'%s %s offers Return All, with Limit shown only when it is off',
+		(resource, op) => {
+			const fields = shownFields(resource, op);
+			expect(fields.find((f) => f.name === 'returnAll')).toMatchObject({
+				type: 'boolean',
+				default: false,
+			});
+			expect(fields.find((f) => f.name === 'limit')!.displayOptions?.show?.returnAll).toEqual([
+				false,
+			]);
+		},
+	);
+
+	it.each(SPLITS)('%s %s returns one item per result', async (resource, op, body, expected) => {
+		const { items } = await runList(pagination(resource, op), [body], { returnAll: true });
+		expect(items).toEqual(expected);
+	});
+
+	it.each(EMPTY)(
+		'%s %s returns no items and no error for an empty list',
+		async (resource, op, body) => {
+			const { items } = await runList(pagination(resource, op), [body], { returnAll: true });
+			expect(items).toEqual([]);
+		},
+	);
+
+	it.each([
+		['history', 'getByPlatform', 'posts', 'next', 'meta'],
+		['message', 'getAll', 'messages', 'next', 'meta'],
+		['automation', 'getActivity', 'activity', 'next', 'meta'],
+		['profiles', 'getAll', 'profiles', 'cursor', 'pagination'],
+	])('%s %s follows its cursor with Return All', async (resource, op, key, param, shape) => {
+		const page = (ids: number[], next?: string) => {
+			const more = {
+				hasMore: next !== undefined,
+				...(next ? (shape === 'meta' ? { next } : { nextCursor: next }) : {}),
+			};
+			return {
+				[key]: ids.map((id) => ({ id })),
+				...(shape === 'meta' ? { meta: { pagination: more } } : { pagination: more }),
+			};
+		};
+		const { items, requests } = await runList(
+			pagination(resource, op),
+			[page([1, 2], 'c1'), page([3])],
+			{
+				returnAll: true,
+			},
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2, 3]);
+		expect(requests).toHaveLength(2);
+		expect((requests[0].qs as IDataObject)[param]).toBeUndefined();
+		expect((requests[1].qs as IDataObject)[param]).toBe('c1');
+	});
+
+	it.each([
+		['history', 'getAll', 1000],
+		['history', 'getByPlatform', 500],
+		['profiles', 'getAll', 5000],
+		['automation', 'getActivity', 100],
+	])(
+		'%s %s asks for the largest page with Return All, and for Limit otherwise',
+		async (resource, op, max) => {
+			const all = await runList(pagination(resource, op), [{}], { returnAll: true });
+			expect((all.requests[0].qs as IDataObject).limit).toBe(max);
+			const some = await runList(pagination(resource, op), [{}], { returnAll: false, limit: 7 });
+			expect((some.requests[0].qs as IDataObject).limit).toBe(7);
+		},
+	);
+
+	it.each([
+		['media', 'searchInstagramAudio'],
+		['brand', 'searchKeyword'],
+	])(
+		'%s %s sends Limit as the page size, up to 100, and makes one request',
+		async (resource, op) => {
+			const limit = shownFields(resource, op).find((f) => f.name === 'limit')!;
+			expect(limit.typeOptions?.maxValue).toBe(100);
+			expect(shownFields(resource, op).find((f) => f.name === 'returnAll')).toBeUndefined();
+			const { requests } = await runList(
+				pagination(resource, op),
+				() => ({
+					audio: [{ id: 1 }],
+					tweets: [{ id: 1 }],
+					meta: { pagination: { hasMore: true, next: 'n' } },
+				}),
+				{ limit: 20 },
+			);
+			expect(requests).toHaveLength(1);
+			expect((requests[0].qs as IDataObject).limit).toBe(20);
+		},
+	);
+
+	it('never sends a page size to Message Get Many, because on X it switches to the live timeline', async () => {
+		const { requests } = await runList(pagination('message', 'getAll'), [{ messages: [] }], {
+			returnAll: false,
+			limit: 5,
+		});
+		expect(requests[0].qs).not.toHaveProperty('limit');
+	});
+
+	it('applies Limit to an operation without paging', async () => {
+		const { items } = await runList(
+			pagination('feed', 'getAll'),
+			[{ feeds: [1, 2, 3].map((id) => ({ id })) }],
+			{
+				returnAll: false,
+				limit: 2,
+			},
+		);
+		expect(items).toEqual([{ id: 1 }, { id: 2 }]);
+	});
+});

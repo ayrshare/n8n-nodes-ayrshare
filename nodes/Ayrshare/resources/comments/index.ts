@@ -1,6 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
+import { joinKeyedLists, paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForComments = {
 	resource: ['comments'],
@@ -54,7 +55,11 @@ export const commentsDescription: INodeProperties[] = [
 						url: `=/comments/${pathParameter('postId')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList({ results: joinKeyedLists('platform', ['errors']) }),
 					},
 				},
 			},
@@ -182,4 +187,5 @@ export const commentsDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('comments', ['getAll']),
 ];

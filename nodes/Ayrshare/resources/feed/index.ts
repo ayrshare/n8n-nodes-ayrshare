@@ -5,6 +5,7 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { parseJsonObject } from '../jsonOption';
+import { paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForFeeds = {
 	resource: ['feed'],
@@ -123,6 +124,12 @@ export const feedDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/feed',
 					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'feeds' }),
+					},
 				},
 			},
 			{
@@ -177,6 +184,7 @@ export const feedDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('feed', ['getAll']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',

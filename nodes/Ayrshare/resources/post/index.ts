@@ -3,6 +3,7 @@ import { pathParameter, validateRequestPath } from '../requestPath';
 import { postCreateDescription } from './create';
 import { preparePostBody } from './preparePost';
 import { PLATFORM_OPTIONS } from '../shared';
+import { paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForPosts = {
 	resource: ['post'],
@@ -83,7 +84,11 @@ export const postDescription: INodeProperties[] = [
 						url: `=/post/collaborators/${pathParameter('postId')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList({ results: 'collaborators' }),
 					},
 				},
 			},
@@ -98,7 +103,11 @@ export const postDescription: INodeProperties[] = [
 						url: `=/post/redditFlair/${pathParameter('subreddit')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList({ results: 'flairs' }),
 					},
 				},
 			},
@@ -113,7 +122,11 @@ export const postDescription: INodeProperties[] = [
 						url: `=/post/youtubeCategories/${pathParameter('region')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList({ results: 'categories' }),
 					},
 				},
 			},
@@ -244,6 +257,7 @@ export const postDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('post', ['getInstagramCollaborators', 'getRedditFlair', 'getYouTubeCategories']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',

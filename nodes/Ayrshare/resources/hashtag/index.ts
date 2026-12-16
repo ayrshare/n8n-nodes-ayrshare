@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForHashtag = {
 	resource: ['hashtag'],
@@ -48,6 +49,12 @@ export const hashtagDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/hashtags/recommend',
 					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'recommendations' }),
+					},
 				},
 			},
 			{
@@ -59,6 +66,12 @@ export const hashtagDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/hashtags/search',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'searchResults' }),
 					},
 				},
 			},
@@ -128,6 +141,7 @@ export const hashtagDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('hashtag', ['recommend', 'search']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',

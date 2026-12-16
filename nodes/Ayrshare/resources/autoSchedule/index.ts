@@ -1,4 +1,15 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
+import { paginateList, returnAllFields } from '../listOutput';
+
+// GET /auto-schedule/list keys each schedule by its title.
+function schedulesList(body: IDataObject): unknown[] {
+	const schedules = body.schedules;
+	if (typeof schedules !== 'object' || schedules === null || Array.isArray(schedules)) return [];
+	return Object.entries(schedules as IDataObject).map(([title, schedule]) => ({
+		title,
+		...(schedule as IDataObject),
+	}));
+}
 
 const showOnlyForAutoSchedule = {
 	resource: ['autoSchedule'],
@@ -36,6 +47,12 @@ export const autoScheduleDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/auto-schedule/pending',
 					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'posts' }),
+					},
 				},
 			},
 			{
@@ -47,6 +64,12 @@ export const autoScheduleDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/auto-schedule/list',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: schedulesList }),
 					},
 				},
 			},
@@ -107,6 +130,7 @@ export const autoScheduleDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('autoSchedule', ['getPending', 'list']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',

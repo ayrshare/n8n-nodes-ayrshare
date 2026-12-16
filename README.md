@@ -23,7 +23,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | Resource | Operations |
 |---|---|
 | **Post** | Copy, Create (publish or schedule, with media and per-network options), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update (scheduled posts) |
-| **History** | Get, Get by Platform, Get by Social ID (Business plan), Get Many (with date/status/limit filters) |
+| **History** | Get, Get by Platform, Get by Social ID (Business plan), Get Many (with date and status filters) |
 | **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
 | **Comment** | Create, Delete, Get Many, Reply |
 | **Media** | Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Search Instagram Audio, Upload (Base64), Verify URL |
@@ -89,9 +89,21 @@ The typical flow: a trigger (Schedule, Webhook, RSS, Google Sheets, etc.) produc
 
 For AI-agent workflows (drafting, validating, and publishing with an LLM in the loop), see the [Ayrshare MCP Server](https://www.ayrshare.com/docs/additional/mcp-action-server), which complements this node via n8n's built-in MCP Client Tool.
 
+### Lists and Return All
+
+Operations that return a list, such as Get Many, List, Get Activity and the search operations, output one n8n item per result. An empty list outputs no items and no error. Turn on the node's **Always Output Data** setting if the next step must run anyway.
+
+Turn on **Return All** to get every result. On History → Get by Platform, Message → Get Many, Automation → Get Activity and Profile → Get Many the node follows the API's page cursor and sends one request per page. With Return All off, **Limit** sets the most results to return.
+
+- History → Get Many has no page cursor, so Return All asks for the API's maximum of 1,000 posts. The API returns only the last 30 days unless you set **Last Days** (0 for all) or a date range.
+- Media → Search Instagram Audio and Brand → Search Keyword take only Limit, up to 100, and make one request.
+- Comment → Get Many joins the comments of every network into one list and adds a `platform` field to each. Likewise, User → Get Lookups items get `platform`, Webhook → Get History items get `action`, and Auto-Schedule → List items get the schedule's `title`.
+- Webhook → List outputs one item with the profile's webhook URLs, or one item per webhook with **All Webhooks** on.
+- Summary fields of the response, such as `count`, `lastUpdated` and a review's `averageRating`, aren't output. For the raw response, call the endpoint with n8n's HTTP Request node and the Ayrshare credential.
+
 ### Rate limits
 
-Each User Profile can make 300 API requests every 5 minutes. The node sends one request per input item and never retries on its own, so a workflow that feeds it hundreds of items in one run can go over the limit. Over the limit, the API returns HTTP 429 with code 105, and the node stops with that error. Repeatedly going over the limit can get the User Profile suspended.
+Each User Profile can make 300 API requests every 5 minutes. The node sends one request per input item (more with **Return All**, one per page) and never retries on its own, so a workflow that feeds it hundreds of items in one run can go over the limit. Over the limit, the API returns HTTP 429 with code 105, and the node stops with that error. Repeatedly going over the limit can get the User Profile suspended.
 
 For large batches, put a **Loop Over Items** node with a **Wait** node in front of the Ayrshare node. Don't rely on the node's **Retry On Fail** setting for this error: n8n waits at most 5 seconds between tries, which is too short for the limit to reset. See [Ayrshare rate limits](https://www.ayrshare.com/docs/errors/errors-http#429-rate-limit).
 
