@@ -8,7 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { pathParameter, validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
-import { AD_NETWORKS } from '../nodes/Ayrshare/resources/ad';
+import { AD_NETWORKS, adDescription } from '../nodes/Ayrshare/resources/ad';
 import { AD_AUDIENCE_NETWORKS } from '../nodes/Ayrshare/resources/adAudience';
 import { AD_TARGETING_NETWORKS } from '../nodes/Ayrshare/resources/adTargeting';
 import {
@@ -16,6 +16,7 @@ import {
 	omitBlankIds,
 	requireAccountForCategories,
 	requireAdLookup,
+	AD_LOOKUP_KEYS,
 	requireInsightsTarget,
 } from '../nodes/Ayrshare/resources/ad/shared';
 import readmeText from '../README.md?raw';
@@ -443,21 +444,43 @@ describe('Get Boosted Ads lookup filter', () => {
 		const op = operationsFor('ad').find((o) => o.value === 'getAds')!;
 		expect(op.routing.send?.preSend).toEqual([validateRequestPath, requireAdLookup]);
 	});
-	it('stops Facebook and Instagram before sending when no lookup filter is set', async () => {
-		for (const network of ['facebook', 'instagram']) {
+	const NETWORKS = ['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'];
+
+	it('stops every network before sending when no lookup filter is set', async () => {
+		for (const network of NETWORKS) {
 			for (const qs of [{}, { status: 'active', limit: 50 }, { accountId: '  ', adId: '' }]) {
 				await expect(run(network, qs)).rejects.toThrow('needs a filter to find boosted ads');
 			}
 		}
 	});
-	it('sends when any one lookup filter is set', async () => {
-		for (const key of ['accountId', 'adId', 'postId', 'fbPostId', 'socialPostId']) {
-			await expect(run('facebook', { [key]: 'x1' })).resolves.toBeTruthy();
+	it('names only the filters each network shows', async () => {
+		for (const network of NETWORKS) {
+			const error = await run(network, {}).catch((e: { description?: string }) => e);
+			const campaign = !['facebook', 'instagram'].includes(network);
+			expect((error as { description: string }).description.includes('Campaign ID')).toBe(campaign);
 		}
 	});
-	it('leaves the other networks to the API, where every filter is optional', async () => {
+	it('sends on every network when any lookup filter that network shows is set', async () => {
+		const filters = adDescription.find(
+			(p) => p.name === 'filters' && p.displayOptions?.show?.operation?.includes('getAds'),
+		)!;
+		for (const network of NETWORKS) {
+			const shown = (filters.options as INodeProperties[]).filter((o) => {
+				const only = o.displayOptions?.show?.['/adNetwork'] as string[] | undefined;
+				return !only || only.includes(network);
+			});
+			const lookups = shown
+				.map((o) => (o.routing?.send?.property as string) ?? o.name)
+				.filter((key) => AD_LOOKUP_KEYS.includes(key));
+			expect(lookups.length).toBeGreaterThanOrEqual(4);
+			for (const key of lookups) {
+				await expect(run(network, { [key]: 'x1' })).resolves.toBeTruthy();
+			}
+		}
+	});
+	it('lets Campaign ID find ads on the networks that show it', async () => {
 		for (const network of ['reddit', 'snapchat', 'tiktok', 'youtube']) {
-			await expect(run(network, {})).resolves.toBeTruthy();
+			await expect(run(network, { campaignId: '123' })).resolves.toBeTruthy();
 		}
 	});
 });

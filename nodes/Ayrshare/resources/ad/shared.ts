@@ -136,26 +136,42 @@ export const nextOption: INodeProperties = {
 export const omitBlankIds = omitBlankQuery('ids');
 
 /**
- * Stops Get Boosted Ads on Facebook or Instagram before it is sent when no
- * lookup filter is set. Those networks need at least one of them, and every
- * filter is optional in the node, so the empty request would only come back
- * as error 101.
+ * The query keys that let the API find boosted ads, the same on every network.
+ * The API also takes the network's own post ID field (fbPostId on Facebook) as
+ * a Social Post ID. Status and Limit narrow a lookup but are not one.
+ */
+export const AD_LOOKUP_KEYS = [
+	'accountId',
+	'adId',
+	'campaignId',
+	'postId',
+	'socialPostId',
+	'fbPostId',
+];
+
+/** Networks where Get Boosted Ads has no Campaign ID filter in the node. */
+const NO_CAMPAIGN_FILTER: AdNetwork[] = ['facebook', 'instagram'];
+
+/**
+ * Stops Get Boosted Ads before it is sent when no lookup filter is set. Every
+ * network needs at least one, and every filter is optional in the node, so the
+ * empty request would only come back as error 101.
  */
 export async function requireAdLookup(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const network = this.getNodeParameter('adNetwork') as AdNetwork;
-	if (network !== 'facebook' && network !== 'instagram') return requestOptions;
 	const qs = requestOptions.qs ?? {};
-	const lookups = ['accountId', 'adId', 'postId', 'fbPostId', 'socialPostId'];
-	if (lookups.every((key) => isBlank(qs[key]))) {
+	if (AD_LOOKUP_KEYS.every((key) => isBlank(qs[key]))) {
+		const filters = NO_CAMPAIGN_FILTER.includes(network)
+			? 'Account ID, Ad ID, Post ID or Social Post ID'
+			: 'Account ID, Ad ID, Campaign ID, Post ID or Social Post ID';
 		throw new NodeOperationError(
 			this.getNode(),
 			`${AD_NETWORK_NAMES[network]} needs a filter to find boosted ads`,
 			{
-				description:
-					'Add at least one of these filters: Account ID, Ad ID, Post ID or Social Post ID. Nothing was sent.',
+				description: `Add at least one of these filters: ${filters}. Status and Limit alone are not enough. Nothing was sent.`,
 			},
 		);
 	}

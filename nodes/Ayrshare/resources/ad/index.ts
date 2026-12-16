@@ -190,7 +190,7 @@ export const adDescription: INodeProperties[] = [
 		placeholder: 'Add Filter',
 		default: {},
 		description:
-			'Facebook and Instagram need at least one of Account ID, Ad ID, Post ID or Social Post ID',
+			'Needs at least one of Account ID, Ad ID, Campaign ID, Post ID or Social Post ID. Status and Limit alone are not enough.',
 		displayOptions: show('getAds'),
 		options: byName([
 			...commonFilters(300),
