@@ -14,8 +14,10 @@ const SECRET_NAMES =
 	'api[-_]?key|api[-_]?secret|profile[-_]?key|access[-_]?token|refresh[-_]?token|oauth[-_]?token|client[-_]?secret|secret|password';
 
 // Values that look like credentials. Ayrshare API and Profile Keys are four
-// groups of 7 or 8 capital letters or digits; the others are JWTs, bearer and
-// basic auth tokens and PEM keys. A matched prefix such as `token=` is kept.
+// groups of 7 or 8 capital letters or digits; the others are JWTs, bearer
+// tokens, Authorization header values and PEM keys. A matched prefix such as
+// `token=` is kept. The API's own echo is the rejected key of error 102; the
+// rest guard against a network's error text, so they are patterns only.
 const SECRET_PATTERNS = [
 	/(API Key received in header:\s*)\S+/gi,
 	// `name=value` in a URL, or `name="value"` in an OAuth header
@@ -34,30 +36,6 @@ const SECRET_PATTERNS = [
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,
 	/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
 ];
-
-const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-/** True when base64 text decodes to bytes holding a colon, as `user:password` does. */
-function decodesToPair(value: string): boolean {
-	let bits = 0;
-	let count = 0;
-	for (const char of value.replace(/=+$/, '')) {
-		const index = BASE64.indexOf(char);
-		if (index < 0) return false;
-		bits = ((bits << 6) | index) & 0xffff;
-		count += 6;
-		if (count >= 8) {
-			count -= 8;
-			if (((bits >> count) & 0xff) === 0x3a) return true;
-		}
-	}
-	return false;
-}
-
-// A Basic auth value, in any case of `Basic`: base64 that decodes to
-// `user:password`. Plain text such as "Basic Authentication" does not decode to
-// a pair, so it stays readable.
-const BASIC_AUTH = /\b(basic\s+)([A-Za-z0-9+/]{4,}={0,2})(?![\w+/=])/gi;
 
 // Keys whose values are never shown, at any depth of an error response: these
 // names and names that end in them, such as `clientSecret` or `access_token`.
@@ -79,9 +57,7 @@ export function redactText(text: string, secrets: string[] = []): string {
 			typeof prefix === 'string' ? `${prefix}${REDACTED}` : REDACTED,
 		);
 	}
-	return result.replace(BASIC_AUTH, (match: string, prefix: string, value: string) =>
-		decodesToPair(value) ? `${prefix}${REDACTED}` : match,
-	);
+	return result;
 }
 
 /** A copy of an error response with credential values removed, for the error's details. */
