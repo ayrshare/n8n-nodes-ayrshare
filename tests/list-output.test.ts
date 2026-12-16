@@ -633,7 +633,6 @@ const EMPTY: Array<[string, string, unknown]> = [
 ];
 
 // Brand Search Keyword takes 10 to 100 tweets
-const LIMIT_MINIMUMS: Record<string, number> = { 'brand:searchKeyword': 10 };
 
 // search operations whose API returns one capped page: Limit only, no Return All
 const LIMIT_ONLY = ['searchInstagramAudio', 'searchKeyword'];
@@ -662,7 +661,7 @@ describe('list operations', () => {
 		expect(limit).toMatchObject({
 			type: 'number',
 			default: 50,
-			typeOptions: { minValue: LIMIT_MINIMUMS[`${resource}:${op}`] ?? 1 },
+			typeOptions: { minValue: 1 },
 		});
 	});
 
@@ -736,6 +735,16 @@ describe('list operations', () => {
 			expect((some.requests[0].qs as IDataObject).limit).toBe(7);
 		},
 	);
+
+	it('asks Brand Search Keyword for at least 10 tweets, the API minimum, and returns Limit', async () => {
+		const { items, requests } = await runList(
+			pagination('brand', 'searchKeyword'),
+			() => ({ tweets: Array.from({ length: 10 }, (_, id) => ({ id })) }),
+			{ limit: 3 },
+		);
+		expect((requests[0].qs as IDataObject).limit).toBe(10);
+		expect(items).toHaveLength(3);
+	});
 
 	it.each([
 		['media', 'searchInstagramAudio'],

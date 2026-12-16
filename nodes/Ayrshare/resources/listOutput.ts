@@ -26,10 +26,11 @@ export interface ListConfig {
 	 */
 	results?: string | ((body: IDataObject) => unknown[]);
 	/**
-	 * The query parameter that sets the page size, and its largest value.
-	 * The page size is set from Limit, or to `max` with Return All.
+	 * The query parameter that sets the page size, and its largest and smallest
+	 * values. The page size is set from Limit, or to `max` with Return All. Below
+	 * `min`, `min` is sent and the extra results are dropped.
 	 */
-	pageSize?: { param: string; max: number };
+	pageSize?: { param: string; max: number; min?: number };
 	/** The response's next-page cursor and the query parameter that sends it back. */
 	cursor?: { param: string; next: (body: IDataObject) => unknown };
 	/**
@@ -166,7 +167,8 @@ export function paginateList(config: ListConfig) {
 		for (;;) {
 			const qs: IDataObject = { ...(requestData.options.qs ?? {}) };
 			if (config.pageSize) {
-				qs[config.pageSize.param] = Math.min(config.pageSize.max, limit - results.length);
+				const { param, max, min = 1 } = config.pageSize;
+				qs[param] = Math.max(min, Math.min(max, limit - results.length));
 			}
 			if (config.cursor) {
 				if (cursor) qs[config.cursor.param] = cursor;

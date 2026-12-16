@@ -10,7 +10,8 @@ import {
 
 const KEYWORD_SEARCH_LIST: ListConfig = {
 	results: 'tweets',
-	pageSize: { param: 'limit', max: 100 },
+	// the API takes 10 to 100 tweets; a smaller Limit still asks for 10
+	pageSize: { param: 'limit', max: 100, min: 10 },
 };
 
 const PAGE_SEARCH_LIST: ListConfig = {
@@ -252,7 +253,6 @@ export const brandDescription: INodeProperties[] = [
 			},
 		},
 	},
-	// the API takes 10 to 100 tweets
-	limitField('brand', ['searchKeyword'], 100, 10),
+	limitField('brand', ['searchKeyword'], 100),
 	...returnAllFields('brand', ['searchPages']),
 ];
