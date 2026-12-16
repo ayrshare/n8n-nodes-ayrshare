@@ -152,6 +152,8 @@ export function paginateList(config: ListConfig) {
 		let waited = 0;
 		let rereads = 0;
 		let pages = 0;
+		// a paused page waiting to be read again, kept in case its reread never comes
+		let pending: unknown[] = [];
 		// waits as the API asked, if the run's waiting time allows; false when it doesn't
 		const pause = async (seconds: number): Promise<boolean> => {
 			if (waited + seconds > MAX_TOTAL_PAUSE_SECONDS) return false;
@@ -186,6 +188,7 @@ export function paginateList(config: ListConfig) {
 				const wait = pauseSeconds(body);
 				if (wait !== undefined) {
 					if (await pause(wait)) continue;
+					results.push(...pending);
 					if (results.length) break;
 				}
 				throw new NodeApiError(
@@ -196,8 +199,10 @@ export function paginateList(config: ListConfig) {
 			}
 			const failures = isObject(body) ? (config.errors?.(body) ?? []) : [];
 			const found = extractResults(config, body);
-			// an error sent with HTTP 2xx: nothing found, or a real error to throw
-			if (!found.length && (failures.length || holdsApiError(body))) {
+			// an error sent with HTTP 2xx: nothing found, or a real error to throw. With
+			// `status: "partial"` some networks worked, even if they had no results.
+			const partial = isObject(body) && body.status === 'partial';
+			if (!found.length && (holdsApiError(body) || (failures.length && !partial))) {
 				if (isObject(body) && config.noResults?.(body)) break;
 				throw new NodeApiError(this.getNode(), body as JsonObject, {
 					httpCode: String(response.statusCode),
@@ -216,8 +221,10 @@ export function paginateList(config: ListConfig) {
 				(await pause(wait))
 			) {
 				rereads++;
+				pending = page;
 				continue;
 			}
+			pending = [];
 			results.push(...page);
 			pages++;
 
