@@ -88,6 +88,12 @@ The typical flow: a trigger (Schedule, Webhook, RSS, Google Sheets, etc.) produc
 
 For AI-agent workflows (drafting, validating, and publishing with an LLM in the loop), see the [Ayrshare MCP Server](https://www.ayrshare.com/docs/additional/mcp-action-server), which complements this node via n8n's built-in MCP Client Tool.
 
+### Rate limits
+
+Each User Profile can make 300 API requests every 5 minutes. The node sends one request per input item and never retries on its own, so a workflow that feeds it hundreds of items in one run can go over the limit. Over the limit, the API returns HTTP 429 with code 105, and the node stops with that error. Repeatedly going over the limit can get the User Profile suspended.
+
+For large batches, put a **Loop Over Items** node with a **Wait** node in front of the Ayrshare node. Don't rely on the node's **Retry On Fail** setting for this error: n8n waits at most 5 seconds between tries, which is too short for the limit to reset. See [Ayrshare rate limits](https://www.ayrshare.com/docs/errors/errors-http#429-rate-limit).
+
 ## Development
 
 Use Node 24 (see `.nvmrc`; run `nvm use` if you use nvm). On Node 26, `npm install` fails to
