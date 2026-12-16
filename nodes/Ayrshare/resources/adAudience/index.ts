@@ -1,11 +1,10 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { returnAllFields } from '../listOutput';
 import {
 	adNetworkField,
 	adsReadOperation,
 	adsShow,
-	limitOption,
-	nextOption,
-	onlyFor,
+	NEXT_CURSOR,
 	query,
 	type AdNetwork,
 } from '../ad/shared';
@@ -33,6 +32,8 @@ export const adAudienceDescription: INodeProperties[] = [
 				'audiences',
 				'Get many ad audiences',
 				'Get the custom audiences in an ad account. Read only.',
+				[],
+				{ results: 'audiences', cursor: NEXT_CURSOR },
 			),
 		],
 		default: 'getAll',
@@ -50,19 +51,5 @@ export const adAudienceDescription: INodeProperties[] = [
 		displayOptions: show('getAll'),
 		routing: query('accountId'),
 	},
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: show('getAll'),
-		options: [
-			{
-				...limitOption(),
-				displayOptions: onlyFor(['facebook', 'instagram', 'reddit', 'youtube']),
-			},
-			nextOption,
-		],
-	},
+	...returnAllFields(RESOURCE, ['getAll']),
 ];

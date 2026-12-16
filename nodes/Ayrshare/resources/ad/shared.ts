@@ -6,6 +6,7 @@ import {
 	type INodePropertyOptions,
 } from 'n8n-workflow';
 import { isBlank, omitBlankQuery, type PreSend } from '../blankQuery';
+import { metaPaginationNext, paginateList, type ListConfig } from '../listOutput';
 import { pathParameter, validateRequestPath } from '../requestPath';
 
 export type AdNetwork =
@@ -72,9 +73,6 @@ export function onlyFor(networks: AdNetwork[]): INodeProperties['displayOptions'
 	return { show: { '/adNetwork': networks } };
 }
 
-export const NEXT_PAGE_DESCRIPTION =
-	'The next value from the previous response, to get the next page of results';
-
 /** Display rules for one operation of an Ads resource, optionally on some networks only. */
 export function adsShow(resource: string) {
 	return (operation: string, networks?: AdNetwork[]): INodeProperties['displayOptions'] => ({
@@ -94,6 +92,7 @@ export function adsReadOperation(
 	action: string,
 	description: string,
 	checks: PreSend[] = [],
+	list?: ListConfig,
 ) {
 	return {
 		name,
@@ -102,31 +101,28 @@ export function adsReadOperation(
 		description,
 		routing: {
 			request: { method: 'GET' as const, url: adsUrl(endpoint) },
-			send: { preSend: [validateRequestPath, ...checks] },
+			send: { preSend: [validateRequestPath, ...checks], ...(list && { paginate: true }) },
+			...(list && { operations: { pagination: paginateList(list) } }),
 		},
 	};
 }
 
-export function limitOption(maxValue?: number): INodeProperties {
-	return {
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		typeOptions: { minValue: 1, ...(maxValue ? { maxValue } : {}) },
-		default: 50,
-		description: 'Max number of results to return',
-		routing: query('limit'),
+/** The `meta.pagination.next` cursor of the Ads lists that page, sent back as `next`. */
+export const NEXT_CURSOR: ListConfig['cursor'] = { param: 'next', next: metaPaginationNext };
+
+/**
+ * Asks for the largest page on networks that take a page size but return no
+ * cursor, so Return All gets every result there is. The other networks of the
+ * operation don't take a page size, so it isn't sent to them.
+ */
+export function largestPageOn(networks: AdNetwork[], max: number): PreSend {
+	return async function (this: IExecuteSingleFunctions, requestOptions: IHttpRequestOptions) {
+		if (networks.includes(this.getNodeParameter('adNetwork') as AdNetwork)) {
+			requestOptions.qs = { ...requestOptions.qs, limit: max };
+		}
+		return requestOptions;
 	};
 }
-
-export const nextOption: INodeProperties = {
-	displayName: 'Next Page',
-	name: 'next',
-	type: 'string',
-	default: '',
-	description: NEXT_PAGE_DESCRIPTION,
-	routing: query('next'),
-};
 
 /**
  * Leaves a blank IDs field out of the request and trims a filled one. The API

@@ -1,10 +1,11 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { firstList, limitField, returnAllFields } from '../listOutput';
 import {
 	adNetworkField,
 	adsReadOperation as getOperation,
 	adsShow,
-	limitOption,
-	nextOption,
+	largestPageOn,
+	NEXT_CURSOR,
 	onlyFor,
 	query,
 	requireAccountForCategories,
@@ -23,6 +24,11 @@ export const AD_TARGETING_NETWORKS: Record<string, AdNetwork[]> = {
 
 const show = adsShow(RESOURCE);
 
+// Facebook and Instagram name each search's list (interests, cities, regions);
+// the other networks call it `results`. City and region searches return one page of up to
+// 100 on TikTok and YouTube, so Limit is sent as the page size and capped there.
+const SEARCH_PAGE = { param: 'limit', max: 100 };
+
 export const adTargetingDescription: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -37,6 +43,8 @@ export const adTargetingDescription: INodeProperties[] = [
 				'dsaRecommendations',
 				'Get DSA beneficiary and payer recommendations',
 				'Get the beneficiary and payer names Meta suggests for ads that target the EU, as the Digital Services Act requires. Read only.',
+				[],
+				{ results: 'dsaRecommendations' },
 			),
 			getOperation(
 				'Search Cities',
@@ -44,6 +52,8 @@ export const adTargetingDescription: INodeProperties[] = [
 				'cities',
 				'Search cities to target',
 				'Find city IDs to target an ad at. Read only.',
+				[],
+				{ results: firstList(['cities', 'results']), pageSize: SEARCH_PAGE },
 			),
 			getOperation(
 				'Search Interests',
@@ -51,7 +61,8 @@ export const adTargetingDescription: INodeProperties[] = [
 				'interests',
 				'Search interests to target',
 				'Find interest IDs to target an ad at. Read only.',
-				[requireAccountForCategories],
+				[requireAccountForCategories, largestPageOn(['tiktok'], SEARCH_PAGE.max)],
+				{ results: firstList(['interests', 'results']), cursor: NEXT_CURSOR },
 			),
 			getOperation(
 				'Search Regions',
@@ -59,6 +70,8 @@ export const adTargetingDescription: INodeProperties[] = [
 				'regions',
 				'Search regions to target',
 				'Find region IDs, such as states or provinces, to target an ad at. Read only.',
+				[],
+				{ results: firstList(['regions', 'results']), pageSize: SEARCH_PAGE },
 			),
 		],
 		default: 'searchInterests',
@@ -66,6 +79,8 @@ export const adTargetingDescription: INodeProperties[] = [
 	...Object.entries(AD_TARGETING_NETWORKS).map(([operation, networks]) =>
 		adNetworkField(RESOURCE, operation, networks),
 	),
+	...returnAllFields(RESOURCE, ['getDsaRecommendations', 'searchInterests']),
+	limitField(RESOURCE, ['searchCities', 'searchRegions'], SEARCH_PAGE.max),
 
 	// Get DSA Recommendations
 	{
@@ -98,7 +113,7 @@ export const adTargetingDescription: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Field',
 		default: {},
-		displayOptions: show('searchCities'),
+		displayOptions: show('searchCities', ['youtube']),
 		options: [
 			{
 				displayName: 'Country Code',
@@ -110,7 +125,6 @@ export const adTargetingDescription: INodeProperties[] = [
 				displayOptions: onlyFor(['youtube']),
 				routing: query('countryCode'),
 			},
-			limitOption(),
 		],
 	},
 
@@ -132,7 +146,7 @@ export const adTargetingDescription: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Field',
 		default: {},
-		displayOptions: show('searchInterests', ['facebook', 'instagram', 'tiktok']),
+		displayOptions: show('searchInterests', ['facebook', 'tiktok']),
 		options: [
 			{
 				displayName: 'Account ID',
@@ -143,14 +157,6 @@ export const adTargetingDescription: INodeProperties[] = [
 					'The ad account ID. On Facebook it is needed when Special Ad Categories is set.',
 				displayOptions: onlyFor(['facebook', 'tiktok']),
 				routing: query('accountId'),
-			},
-			{
-				...limitOption(),
-				displayOptions: onlyFor(['facebook', 'instagram', 'tiktok']),
-			},
-			{
-				...nextOption,
-				displayOptions: onlyFor(['facebook', 'instagram']),
 			},
 			{
 				displayName: 'Special Ad Categories',
@@ -195,14 +201,5 @@ export const adTargetingDescription: INodeProperties[] = [
 			'The region name to look for, in full or in part. TikTok and YouTube searches need one.',
 		displayOptions: show('searchRegions', ['tiktok', 'youtube']),
 		routing: query('search'),
-	},
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: show('searchRegions'),
-		options: [limitOption()],
 	},
 ];

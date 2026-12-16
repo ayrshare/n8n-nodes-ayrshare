@@ -236,9 +236,11 @@ describe('Ad fields', () => {
 			youtube: ['active', 'deleted', 'paused'],
 		});
 	});
-	it('caps Get Boosted Ads at the API maximum of 300', () => {
-		const limit = collectionOptions('ad', 'getAds', 'filters').find((o) => o.name === 'limit')!;
-		expect(limit.typeOptions?.maxValue).toBe(300);
+	it('caps Limit on Get Boosted Ads and Get Ad History at the API maximum of 300', () => {
+		for (const operation of ['getAds', 'getHistory']) {
+			expect(field('ad', operation, 'limit').typeOptions?.maxValue).toBe(300);
+			expect(field('ad', operation, 'returnAll')).toBeUndefined();
+		}
 	});
 	it('needs an account for Get Campaigns', () => {
 		const accountId = field('ad', 'getCampaigns', 'accountId');
@@ -345,10 +347,8 @@ describe('Ad Targeting, Ad Audience, Ad Delegation and Google Ads Campaign field
 		const [op] = operationsFor('adDelegation');
 		expect(op.routing.request).toEqual({ method: 'GET', url: '/ads/delegations' });
 		expect(op.description).toContain('without a Profile Key');
-		const limit = collectionOptions('adDelegation', 'getAll', 'additionalFields').find(
-			(o) => o.name === 'limit',
-		)!;
-		expect(limit.typeOptions?.maxValue).toBe(500);
+		expect(field('adDelegation', 'getAll', 'returnAll')).toBeDefined();
+		expect(op.routing.send?.paginate).toBe(true);
 	});
 	it('gets a Google campaign by an encoded, checked ID', async () => {
 		const [op] = operationsFor('googleAdsCampaign');
@@ -526,9 +526,18 @@ describe('Search Interests special ad categories check', () => {
 			qs,
 		} as IHttpRequestOptions);
 
-	it('runs on Search Interests', () => {
+	it('runs on Search Interests, and asks TikTok, which has no cursor, for its largest page', async () => {
 		const op = operationsFor('adTargeting').find((o) => o.value === 'searchInterests')!;
-		expect(op.routing.send?.preSend).toEqual([validateRequestPath, requireAccountForCategories]);
+		const [path, categories, tiktokPage] = op.routing.send!.preSend!;
+		expect([path, categories]).toEqual([validateRequestPath, requireAccountForCategories]);
+		expect(op.routing.send?.preSend).toHaveLength(3);
+		const send = (adNetwork: string) =>
+			tiktokPage.call(fakeNode({ adNetwork }), {
+				url: '/ads/x/interests',
+				qs: { search: 'coffee' },
+			} as IHttpRequestOptions);
+		expect((await send('tiktok')).qs).toEqual({ search: 'coffee', limit: 100 });
+		expect((await send('reddit')).qs).toEqual({ search: 'coffee' });
 	});
 	it('stops any category without an Account ID, since Facebook rejects it (code 101)', async () => {
 		for (const specialAdCategories of [['none'], ['housing', 'employment'], 'housing']) {
@@ -560,12 +569,8 @@ describe('Ads per-network fields', () => {
 		'ad.getHistory.filters.includeBoostedByOthers': ['facebook', 'instagram', 'tiktok'],
 		'ad.getHistory.filters.socialPostId': ['instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
 		'ad.getInsights.additionalFields.breakdowns': ['facebook', 'instagram'],
-		'ad.getInsights.additionalFields.next': ['facebook', 'instagram'],
-		'adAudience.getAll.additionalFields.limit': ['facebook', 'instagram', 'reddit', 'youtube'],
 		'adTargeting.searchCities.additionalFields.countryCode': ['youtube'],
 		'adTargeting.searchInterests.additionalFields.accountId': ['facebook', 'tiktok'],
-		'adTargeting.searchInterests.additionalFields.limit': ['facebook', 'instagram', 'tiktok'],
-		'adTargeting.searchInterests.additionalFields.next': ['facebook', 'instagram'],
 		'adTargeting.searchInterests.additionalFields.specialAdCategories': ['facebook'],
 	};
 
@@ -595,11 +600,18 @@ describe('Ads per-network fields', () => {
 		const collectionNetworks = (resource: string, operation: string) =>
 			fieldsFor(resource, operation).find((p) => p.name === 'additionalFields')!.displayOptions!
 				.show!.adNetwork;
-		expect(collectionNetworks('ad', 'getAccounts')).toEqual(['facebook', 'instagram', 'snapchat']);
-		expect(collectionNetworks('adTargeting', 'searchInterests')).toEqual([
-			'facebook',
-			'instagram',
-			'tiktok',
-		]);
+		expect(collectionNetworks('adTargeting', 'searchCities')).toEqual(['youtube']);
+		expect(collectionNetworks('adTargeting', 'searchInterests')).toEqual(['facebook', 'tiktok']);
+	});
+	it('keeps Limit and Next Page out of the collections, since Return All and Limit replace them', () => {
+		const inCollections = props
+			.filter(
+				(p) =>
+					p.type === 'collection' &&
+					ADS_RESOURCES.includes(p.displayOptions?.show?.resource?.[0] as string),
+			)
+			.flatMap((p) => (p.options as INodeProperties[]).map((o) => o.name));
+		expect(inCollections).not.toContain('limit');
+		expect(inCollections).not.toContain('next');
 	});
 });

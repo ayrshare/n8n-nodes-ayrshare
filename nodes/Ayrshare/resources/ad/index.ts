@@ -1,11 +1,11 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
+import { limitField, returnAllFields, type ListConfig } from '../listOutput';
 import {
 	adNetworkField,
 	adsReadOperation as getOperation,
 	adsShow,
 	CAMPAIGN_FILTER_NETWORKS,
-	limitOption,
-	nextOption,
+	NEXT_CURSOR,
 	omitBlankIds,
 	onlyFor,
 	query,
@@ -63,7 +63,7 @@ const socialPostIdOptions: INodeProperties[] = [
 	},
 ];
 
-const commonFilters = (limitMax?: number): INodeProperties[] => [
+const commonFilters: INodeProperties[] = [
 	{
 		displayName: 'Account ID',
 		name: 'accountId',
@@ -90,7 +90,6 @@ const commonFilters = (limitMax?: number): INodeProperties[] => [
 		displayOptions: onlyFor(['facebook', 'instagram', 'tiktok']),
 		routing: query('includeBoostedByOthers'),
 	},
-	limitOption(limitMax),
 	{
 		displayName: 'Post ID',
 		name: 'postId',
@@ -120,6 +119,35 @@ const statusOptions: INodeProperties[] = STATUS_GROUPS.map(([name, networks, val
 	routing: query('status'),
 }));
 
+// Google lists the accounts it can't use apart, with the reason; they are output too.
+function accountResults(body: IDataObject): unknown[] {
+	const available = Array.isArray(body.adAccounts) ? body.adAccounts : [];
+	const unavailable = Array.isArray(body.unavailableAccounts) ? body.unavailableAccounts : [];
+	return [
+		...available,
+		...unavailable.map((account: unknown) =>
+			typeof account === 'object' && account !== null
+				? { unavailable: true, ...(account as IDataObject) }
+				: account,
+		),
+	];
+}
+
+// The most boosted ads or history rows one request returns.
+const MAX_ADS = 300;
+
+const LISTS: Record<string, ListConfig> = {
+	getAccounts: { results: accountResults, cursor: NEXT_CURSOR },
+	getAds: { results: 'ads', pageSize: { param: 'limit', max: MAX_ADS } },
+	getCampaigns: {
+		results: 'campaigns',
+		cursor: NEXT_CURSOR,
+		pageSize: { param: 'limit', max: 100 },
+	},
+	getHistory: { results: 'history', pageSize: { param: 'limit', max: MAX_ADS } },
+	getInsights: { results: 'insights', cursor: NEXT_CURSOR },
+};
+
 export const adDescription: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -134,6 +162,8 @@ export const adDescription: INodeProperties[] = [
 				'accounts',
 				'Get ad accounts',
 				'Get the ad accounts of the linked network account. Read only.',
+				[],
+				LISTS.getAccounts,
 			),
 			getOperation(
 				'Get Ad History',
@@ -141,6 +171,8 @@ export const adDescription: INodeProperties[] = [
 				'history',
 				'Get ad history',
 				'Get spend and results of past and current boosted ads, day by day. Read only.',
+				[],
+				LISTS.getHistory,
 			),
 			getOperation(
 				'Get Boosted Ads',
@@ -149,6 +181,7 @@ export const adDescription: INodeProperties[] = [
 				'Get boosted ads',
 				'Get boosted ads with their status, budget and results. Read only.',
 				[requireAdLookup],
+				LISTS.getAds,
 			),
 			getOperation(
 				'Get Campaigns',
@@ -156,6 +189,8 @@ export const adDescription: INodeProperties[] = [
 				'campaigns',
 				'Get ad campaigns',
 				'Get the campaigns in a Facebook or Instagram ad account. Read only.',
+				[],
+				LISTS.getCampaigns,
 			),
 			getOperation(
 				'Get Insights',
@@ -164,6 +199,7 @@ export const adDescription: INodeProperties[] = [
 				'Get ad insights',
 				'Get performance metrics for campaigns, ad sets or ads. Read only.',
 				[requireInsightsTarget],
+				LISTS.getInsights,
 			),
 		],
 		default: 'getAds',
@@ -171,17 +207,8 @@ export const adDescription: INodeProperties[] = [
 	...Object.entries(AD_NETWORKS).map(([operation, networks]) =>
 		adNetworkField(RESOURCE, operation, networks),
 	),
-
-	// Get Ad Accounts
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: show('getAccounts', ['facebook', 'instagram', 'snapchat']),
-		options: [limitOption(), nextOption],
-	},
+	...returnAllFields(RESOURCE, ['getAccounts', 'getCampaigns', 'getInsights']),
+	limitField(RESOURCE, ['getAds', 'getHistory'], MAX_ADS),
 
 	// Get Boosted Ads
 	{
@@ -194,7 +221,7 @@ export const adDescription: INodeProperties[] = [
 			'Needs at least one filter that finds ads, such as Account ID, Ad ID or Post ID. Status and Limit alone are not enough.',
 		displayOptions: show('getAds'),
 		options: byName([
-			...commonFilters(300),
+			...commonFilters,
 			{
 				displayName: 'Campaign ID',
 				name: 'campaignId',
@@ -217,7 +244,7 @@ export const adDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: show('getHistory'),
 		options: byName([
-			...commonFilters(),
+			...commonFilters,
 			dateOption('End Date', 'endDate', 'Last day, as YYYY-MM-DD. Defaults to today.'),
 			dateOption(
 				'Start Date',
@@ -238,15 +265,6 @@ export const adDescription: INodeProperties[] = [
 		description: 'The ad account ID, from Get Ad Accounts',
 		displayOptions: show('getCampaigns'),
 		routing: query('accountId'),
-	},
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: show('getCampaigns'),
-		options: [limitOption(), nextOption],
 	},
 
 	// Get Insights
@@ -366,10 +384,6 @@ export const adDescription: INodeProperties[] = [
 				placeholder: 'e.g. spend,impressions,clicks',
 				description: 'Comma-separated metrics to return. Leave empty to get them all.',
 				routing: query('metrics'),
-			},
-			{
-				...nextOption,
-				displayOptions: onlyFor(['facebook', 'instagram']),
 			},
 			dateOption('Start Date', 'startDate', 'First day, as YYYY-MM-DD. Defaults to 30 days ago.'),
 		],

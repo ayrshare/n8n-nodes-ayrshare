@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { limitOption, nextOption } from '../ad/shared';
+import { paginateList, returnAllFields } from '../listOutput';
+import { NEXT_CURSOR } from '../ad/shared';
 
 const RESOURCE = 'adDelegation';
 
@@ -19,18 +20,18 @@ export const adDelegationDescription: INodeProperties[] = [
 					"Get the active and revoked delegations that let one profile's ad account boost another profile's posts. Use a credential without a Profile Key. Read only.",
 				routing: {
 					request: { method: 'GET', url: '/ads/delegations' },
+					send: { paginate: true },
+					operations: {
+						pagination: paginateList({
+							results: 'delegations',
+							cursor: NEXT_CURSOR,
+							pageSize: { param: 'limit', max: 500 },
+						}),
+					},
 				},
 			},
 		],
 		default: 'getAll',
 	},
-	{
-		displayName: 'Additional Fields',
-		name: 'additionalFields',
-		type: 'collection',
-		placeholder: 'Add Field',
-		default: {},
-		displayOptions: { show: { resource: [RESOURCE], operation: ['getAll'] } },
-		options: [limitOption(500), nextOption],
-	},
+	...returnAllFields(RESOURCE, ['getAll']),
 ];
