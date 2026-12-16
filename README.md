@@ -116,7 +116,7 @@ A post that publishes immediately takes a moment to appear on the social network
 When a request fails, the node's error shows what the API sent back:
 
 - **Title**: the API's error message.
-- **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…" with "The post has not been successfully posted. Ayrshare error code 186, HTTP 404".
+- **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
 - **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X.
 
 Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
@@ -128,7 +128,7 @@ Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/er
 | 156, 103 | The social network isn't linked to the profile | Link it in the Ayrshare dashboard |
 | 101 | A parameter is missing or wrong | Check the node's fields |
 
-API keys, Profile Keys and tokens are removed from the error text, including from the response kept in the error's details. Other fields are kept, and an error can include your post text or other data you sent, so check an error before you share it.
+API keys, Profile Keys, X keys and secrets, and values that look like tokens or passwords are removed from the error text, including from the response kept in the error's details. Other fields are kept, and an error can include your post text or other data you sent, so check an error before you share it.
 
 ## Development
 

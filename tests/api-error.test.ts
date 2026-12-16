@@ -193,6 +193,42 @@ describe('throwOnApiError', () => {
 		expect(error.description).toBe('Ayrshare error code 105, HTTP 429');
 	});
 
+	it("shows X's own explanation, which the API sends as `detail`", async () => {
+		const { message, description } = describeApiError(
+			{
+				status: 'error',
+				errors: [
+					{ platform: 'twitter', code: 416, message: 'No API credits.', detail: 'Buy credits.' },
+				],
+			},
+			400,
+		);
+		expect(`${message}\n${description}`).toContain('Buy credits.');
+	});
+
+	it('shows an error the API sends twice only once, and uses its message as the title', () => {
+		const error = { status: 'error', code: 134, message: 'Duplicate post' };
+		const { message, description } = describeApiError(
+			{ ...error, twitter: error, errors: [{ ...error, platform: 'twitter' }] },
+			400,
+		);
+		expect(message).toBe('Duplicate post');
+		expect(description.match(/twitter: Duplicate post/g)).toHaveLength(1);
+	});
+
+	it('leaves out a network block that has no message of its own', () => {
+		const { message, description } = describeApiError(
+			{ youtube: { views: 1, status: 'error', errors: [{ code: 193, message: 'Quota' }] } },
+			400,
+		);
+		expect(message).toBe('youtube: Quota. (code 193)');
+		expect(description).not.toMatch(/youtube: $/m);
+	});
+
+	it('throws a status outside 2xx, such as a redirect n8n did not follow', async () => {
+		expect((await thrown('', 304)).httpCode).toBe('304');
+	});
+
 	it('handles a body that is not JSON', async () => {
 		expect((await thrown('<html><body>502 Bad Gateway</body></html>', 502)).message).toBe(
 			'The Ayrshare API returned HTTP 502',
@@ -203,6 +239,62 @@ describe('throwOnApiError', () => {
 });
 
 describe('credential values in errors', () => {
+	it("removes the credential's X secrets wherever the API echoes them", async () => {
+		const x = {
+			xClientSecret: 'plainxsecret',
+			xApiKey: 'plainxapikey',
+			xApiSecret: 'plainxapisecret',
+		};
+		const response = {
+			body: {
+				status: 'error',
+				message: `bad ${x.xClientSecret}`,
+				details: `keys ${x.xApiKey} ${x.xApiSecret}`,
+				[x.xApiKey]: { status: 'error', message: 'keyed' },
+			},
+			statusCode: 401,
+			headers: {},
+		} as IN8nHttpFullResponse;
+		const error = (await throwOnApiError
+			.call(context({ apiKey: API_KEY, ...x }), [], response)
+			.catch((e: unknown) => e)) as {
+			message: string;
+			description: string;
+			errorResponse: unknown;
+		};
+		const shown = `${error.message}\n${error.description}\n${JSON.stringify(error.errorResponse)}`;
+		for (const secret of Object.values(x)) expect(shown).not.toContain(secret);
+	});
+
+	it.each([
+		['access_token: AT123456', 'AT123456'],
+		['{"access_token":"AT123456"}', 'AT123456'],
+		['Authorization: Basic dXNlcjpwYXNz', 'dXNlcjpwYXNz'],
+		['X-Twitter-OAuth2-Client-Secret: otherSecret123', 'otherSecret123'],
+		['OAuth oauth_token="OT1234567", oauth_nonce="n"', 'OT1234567'],
+		['?client_secret=SHH1&secret=S2X&password=pw9&oauth_token=OT2', 'SHH1'],
+	])('removes the secret in %s', (input, secret) => {
+		expect(redactText(input)).not.toContain(secret);
+	});
+
+	it('keeps the other parameters of a URL whose secret it removes', () => {
+		expect(redactText('?client_secret=SHH1&secret=S2X&password=pw9&platform=x')).toBe(
+			'?client_secret=[redacted]&secret=[redacted]&password=[redacted]&platform=x',
+		);
+	});
+
+	it('numbers redacted object keys, so two errors keyed by a key are both kept', () => {
+		const one = ['AAAAAAA', 'BBBBBBB', 'CCCCCCC', 'DDDDDDD'].join('-');
+		const two = ['EEEEEEE', 'FFFFFFF', 'GGGGGGG', 'HHHHHHH'].join('-');
+		const body = redactBody({ [one]: { message: 'first' }, [two]: { message: 'second' } });
+		expect(Object.values(body as IDataObject)).toHaveLength(2);
+	});
+
+	it('keeps lowercase words that only look like a key, such as a file name', () => {
+		const url = 'https://cdn.example.com/blog/weekend-shopping-holiday-specials.jpg';
+		expect(redactText(url)).toBe(url);
+	});
+
 	it('removes the credential values and anything that looks like a key or token', async () => {
 		const error = await thrown(
 			{
@@ -217,7 +309,8 @@ describe('credential values in errors', () => {
 		for (const secret of [API_KEY, PROFILE_KEY, BEARER, 'eyJhbGciOiJI'])
 			expect(shown).not.toContain(secret);
 		expect(shown).toContain('[redacted]');
-		expect(JSON.stringify(error.errorResponse ?? {})).not.toContain(PROFILE_KEY);
+		expect(error.errorResponse).toBeDefined();
+		expect(JSON.stringify(error.errorResponse)).not.toContain(PROFILE_KEY);
 	});
 
 	it('removes the API key the API echoes back, and key-like values in an echoed URL', () => {

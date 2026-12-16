@@ -9,12 +9,24 @@ import {
 
 const REDACTED = '[redacted]';
 
+// Names of values that are secret, as they appear in URLs, headers and JSON text.
+const SECRET_NAMES =
+	'api[-_]?key|api[-_]?secret|profile[-_]?key|access[-_]?token|refresh[-_]?token|oauth[-_]?token|client[-_]?secret|secret|password';
+
 // Values that look like credentials. Ayrshare API and Profile Keys are four
-// groups of 7 or 8 letters or digits; the others are JWTs, bearer tokens and PEM keys.
+// groups of 7 or 8 capital letters or digits; the others are JWTs, bearer and
+// basic auth tokens and PEM keys. A matched prefix such as `token=` is kept.
 const SECRET_PATTERNS = [
 	/(API Key received in header:\s*)\S+/gi,
-	/\b((?:api[-_]?key|profile[-_]?key|access[-_]?token|refresh[-_]?token|token|key)=)[^&\s"']+/gi,
-	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/gi,
+	// `name=value` in a URL, or `name="value"` in an OAuth header
+	new RegExp(`\\b((?:${SECRET_NAMES}|token|key)=["']?)[^&\\s"']+`, 'gi'),
+	// `"name": "value"` in JSON text
+	new RegExp(`("(?:${SECRET_NAMES}|token|authorization)"\\s*:\\s*")[^"]*`, 'gi'),
+	// `Name: value` in a header, such as X-Twitter-OAuth2-Client-Secret
+	new RegExp(`\\b((?:${SECRET_NAMES})\\s*:\\s*)[^\\s,;"']+`, 'gi'),
+	/\b(Authorization\s*:\s*(?:Basic|Bearer)\s+)[^\s,;"']+/gi,
+	/\bBasic\s+(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}/g,
+	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/g,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,
 	/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
@@ -51,8 +63,11 @@ export function redactBody(value: unknown, secrets: string[] = [], depth = 0): u
 	if (!isObject(value)) return value;
 	const copy: IDataObject = {};
 	for (const [key, item] of Object.entries(value)) {
-		// a key can hold a secret too, as in a response keyed by Profile Key
-		copy[redactText(key, secrets)] = SECRET_KEYS.test(key)
+		// a key can hold a secret too, as in a response keyed by Profile Key;
+		// number repeats so two redacted keys don't overwrite each other
+		let name = redactText(key, secrets);
+		for (let n = 2; name !== key && name in copy; n++) name = `${redactText(key, secrets)} ${n}`;
+		copy[name] = SECRET_KEYS.test(key)
 			? REDACTED
 			: (redactBody(item, secrets, depth + 1) as IDataObject);
 	}
@@ -74,14 +89,30 @@ function isApiError(value: unknown): value is IDataObject {
 	);
 }
 
-/** One line for an error: its message, code and details, prefixed with where it came from. */
-function describe(error: IDataObject, prefix?: string): string {
+/** Text ending in one full stop. */
+function sentence(value: string): string {
+	let result = value.trimEnd();
+	while (result.endsWith('.')) result = result.slice(0, -1).trimEnd();
+	return `${result}.`;
+}
+
+/** An error's details: `details`, or `detail`, where the API puts X's own explanation. */
+function detailsOf(error: IDataObject | undefined): string | undefined {
+	return text(error?.details ?? error?.detail);
+}
+
+/**
+ * One line for an error: its message, details and code, prefixed with where it
+ * came from. None for a block with none of them.
+ */
+function describe(error: IDataObject, prefix?: string): string | undefined {
 	const parts: string[] = [];
 	const message = text(error.message);
-	const details = text(error.details);
-	if (message) parts.push(message.replace(/[.\s]*$/, '.'));
-	if (details && details !== message) parts.push(details.replace(/[.\s]*$/, '.'));
+	const details = detailsOf(error);
+	if (message) parts.push(sentence(message));
+	if (details && details !== message) parts.push(sentence(details));
 	if (error.code !== undefined) parts.push(`(code ${text(error.code)})`);
+	if (!parts.length) return undefined;
 	const line = parts.join(' ');
 	return prefix ? `${prefix}: ${line}` : line;
 }
@@ -93,21 +124,22 @@ function describe(error: IDataObject, prefix?: string): string {
  */
 export function collectErrors(body: unknown): string[] {
 	if (!isObject(body)) return [];
-	const lines: string[] = [];
+	// a Set, because the API can send one error both keyed and in `errors`
+	const lines = new Set<string>();
+	const add = (line: string | undefined) => line && lines.add(line);
 	const nested = Array.isArray(body.errors) ? body.errors : [];
 	for (const error of nested) {
 		if (!isObject(error)) continue;
-		const where = text(error.platform) ?? text(error.id);
-		lines.push(describe(error, where));
+		add(describe(error, text(error.platform) ?? text(error.id)));
 	}
 	for (const [key, value] of Object.entries(body)) {
 		if (key === 'errors' || !isApiError(value)) continue;
-		lines.push(describe(value, key));
+		add(describe(value, key));
 		// a platform's block can list its own errors
 		const inner = Array.isArray(value.errors) ? value.errors : [];
-		for (const error of inner) if (isObject(error)) lines.push(describe(error, key));
+		for (const error of inner) if (isObject(error)) add(describe(error, key));
 	}
-	return lines;
+	return [...lines];
 }
 
 /** The message and description of a failed Ayrshare request, without credential values. */
@@ -128,7 +160,7 @@ export function describeApiError(
 	message ??= `The Ayrshare API returned HTTP ${statusCode}`;
 
 	const lines: string[] = [];
-	const details = text(own?.details);
+	const details = detailsOf(own);
 	if (details && details !== message) lines.push(details);
 	for (const line of nested) if (line !== message) lines.push(line);
 	const code = own?.code !== undefined ? `Ayrshare error code ${text(own.code)}, ` : '';
@@ -165,7 +197,11 @@ export async function apiError(
 ): Promise<NodeApiError> {
 	const secrets = await credentialSecrets(context);
 	const { message, description } = describeApiError(body, statusCode, secrets);
-	const response = isObject(body) ? body : { message: typeof body === 'string' ? body : '' };
+	const response = isObject(body)
+		? body
+		: typeof body === 'string'
+			? { message: body }
+			: { body: body ?? null };
 	return new NodeApiError(context.getNode(), redactBody(response, secrets) as JsonObject, {
 		message,
 		description,
@@ -187,7 +223,10 @@ export async function throwOnApiError(
 	items: INodeExecutionData[],
 	response: IN8nHttpFullResponse,
 ): Promise<INodeExecutionData[]> {
-	if (response.statusCode >= 400) throw await apiError(this, response.body, response.statusCode);
+	// any status outside 2xx, including a redirect n8n did not follow
+	if (response.statusCode < 200 || response.statusCode >= 300) {
+		throw await apiError(this, response.body, response.statusCode);
+	}
 	const body: unknown = response.body;
 	if (Array.isArray(body) && items.length === 1 && (items[0].json as unknown) === body) {
 		return (body as IDataObject[]).map((json) => ({ json }));
