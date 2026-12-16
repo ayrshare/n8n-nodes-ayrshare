@@ -54,9 +54,10 @@ function decodesToPair(value: string): boolean {
 	return false;
 }
 
-// A Basic auth value: base64 that decodes to `user:password`. Plain text such as
-// "Basic Authentication" does not decode to a pair, so it stays readable.
-const BASIC_AUTH = /\b(Basic\s+)([A-Za-z0-9+/]{4,}={0,2})(?![\w+/=])/g;
+// A Basic auth value, in any case of `Basic`: base64 that decodes to
+// `user:password`. Plain text such as "Basic Authentication" does not decode to
+// a pair, so it stays readable.
+const BASIC_AUTH = /\b(basic\s+)([A-Za-z0-9+/]{4,}={0,2})(?![\w+/=])/gi;
 
 // Keys whose values are never shown, at any depth of an error response: these
 // names and names that end in them, such as `clientSecret` or `access_token`.
