@@ -230,13 +230,79 @@ describe('paginateList', () => {
 		expect(sleep).toHaveBeenCalledExactlyOnceWith(4000);
 	});
 
-	it('does not wait when a paused page is the last one needed', async () => {
-		await runList(
+	it('reads a paused page with no cursor again, and keeps only the second read', async () => {
+		const { items, requests } = await runList(
 			cursorConfig,
-			[{ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 4, meta: { next: '' } }],
+			[
+				{ messages: [{ id: 1, views: null }], partial: true, retryAfterSeconds: 4 },
+				{ messages: [{ id: 1, views: 7 }] },
+			],
 			{ returnAll: true },
 		);
+		expect(items).toEqual([{ id: 1, views: 7 }]);
+		expect(requests).toHaveLength(2);
+		expect(sleep).toHaveBeenCalledExactlyOnceWith(4000);
+	});
+
+	it('does not wait when Limit is reached on a paused page with a cursor', async () => {
+		const { items } = await runList(
+			cursorConfig,
+			[
+				{
+					messages: [{ id: 1 }, { id: 2 }],
+					partial: true,
+					retryAfterSeconds: 4,
+					meta: { next: 'c1' },
+				},
+			],
+			{ returnAll: false, limit: 2 },
+		);
+		expect(items).toHaveLength(2);
 		expect(sleep).not.toHaveBeenCalled();
+	});
+
+	it('returns what it has read once the waiting time is used up, without reading on', async () => {
+		const paused = (id: number) => ({
+			messages: [{ id }],
+			partial: true,
+			retryAfterSeconds: 60,
+			meta: { next: `c${id}` },
+		});
+		const { items, requests } = await runList(
+			cursorConfig,
+			[paused(1), paused(2), paused(3), paused(4)],
+			{ returnAll: true },
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2, 3, 4]);
+		expect(requests).toHaveLength(4);
+		expect(sleep).toHaveBeenCalledTimes(3);
+	});
+
+	it('shares the waiting time between paused pages and pause errors', async () => {
+		const { items, requests } = await runList(
+			cursorConfig,
+			[
+				{ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 60, meta: { next: 'c1' } },
+				new HttpError(429, { code: 444, retryAfterSeconds: 60 }),
+				new HttpError(429, { code: 444, retryAfterSeconds: 60 }),
+				new HttpError(429, { code: 444, retryAfterSeconds: 60 }),
+			],
+			{ returnAll: true },
+		);
+		// out of waiting time with results read: they are returned, not thrown away
+		expect(items.map((i) => i.id)).toEqual([1]);
+		expect(requests).toHaveLength(4);
+		expect(sleep).toHaveBeenCalledTimes(3);
+	});
+
+	it('counts a pause of 0 seconds as 1, so it cannot repeat without end', async () => {
+		const { items } = await runList(
+			cursorConfig,
+			() => ({ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 0 }),
+			{ returnAll: true },
+		);
+		expect(items).toEqual([{ id: 1 }]);
+		expect(sleep).toHaveBeenCalledTimes(180);
 	});
 
 	it('waits and sends the same request again when asked to pause before any result', async () => {
@@ -252,9 +318,9 @@ describe('paginateList', () => {
 		expect(sleep).toHaveBeenCalledExactlyOnceWith(60000);
 	});
 
-	it('throws once it has waited for three pauses', async () => {
+	it('throws a pause error once the waiting time is used up and nothing was read', async () => {
 		await expect(
-			runList(cursorConfig, () => new HttpError(429, { code: 444, retryAfterSeconds: 1 }), {
+			runList(cursorConfig, () => new HttpError(429, { code: 444, retryAfterSeconds: 60 }), {
 				returnAll: true,
 			}),
 		).rejects.toMatchObject({ httpCode: '429' });
