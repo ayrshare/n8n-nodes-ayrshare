@@ -149,8 +149,11 @@ export const AD_LOOKUP_KEYS = [
 	'fbPostId',
 ];
 
-/** Networks where Get Boosted Ads has no Campaign ID filter in the node. */
-const NO_CAMPAIGN_FILTER: AdNetwork[] = ['facebook', 'instagram'];
+/**
+ * Networks where Get Boosted Ads shows a Campaign ID filter, as the docs list
+ * it. The field and the missing-filter message both read this list.
+ */
+export const CAMPAIGN_FILTER_NETWORKS: AdNetwork[] = ['reddit', 'snapchat', 'tiktok', 'youtube'];
 
 /**
  * Stops Get Boosted Ads before it is sent when no lookup filter is set. Every
@@ -164,9 +167,9 @@ export async function requireAdLookup(
 	const network = this.getNodeParameter('adNetwork') as AdNetwork;
 	const qs = requestOptions.qs ?? {};
 	if (AD_LOOKUP_KEYS.every((key) => isBlank(qs[key]))) {
-		const filters = NO_CAMPAIGN_FILTER.includes(network)
-			? 'Account ID, Ad ID, Post ID or Social Post ID'
-			: 'Account ID, Ad ID, Campaign ID, Post ID or Social Post ID';
+		const filters = CAMPAIGN_FILTER_NETWORKS.includes(network)
+			? 'Account ID, Ad ID, Campaign ID, Post ID or Social Post ID'
+			: 'Account ID, Ad ID, Post ID or Social Post ID';
 		throw new NodeOperationError(
 			this.getNode(),
 			`${AD_NETWORK_NAMES[network]} needs a filter to find boosted ads`,

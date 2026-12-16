@@ -203,7 +203,7 @@ describe('Ad fields', () => {
 			expect(other.displayOptions?.show?.['/adNetwork']).not.toContain('facebook');
 		}
 	});
-	it('offers Campaign ID only where the API filters by it', () => {
+	it('offers Campaign ID only where the docs list it', () => {
 		const campaign = collectionOptions('ad', 'getAds', 'filters').find(
 			(o) => o.name === 'campaignId',
 		)!;
@@ -456,8 +456,13 @@ describe('Get Boosted Ads lookup filter', () => {
 	it('names only the filters each network shows', async () => {
 		for (const network of NETWORKS) {
 			const error = await run(network, {}).catch((e: { description?: string }) => e);
-			const campaign = !['facebook', 'instagram'].includes(network);
-			expect((error as { description: string }).description.includes('Campaign ID')).toBe(campaign);
+			const campaignField = collectionOptions('ad', 'getAds', 'filters').find(
+				(o) => o.name === 'campaignId',
+			)!;
+			const shown = (campaignField.displayOptions?.show?.['/adNetwork'] as string[]).includes(
+				network,
+			);
+			expect((error as { description: string }).description.includes('Campaign ID')).toBe(shown);
 		}
 	});
 	it('sends on every network when any lookup filter that network shows is set', async () => {

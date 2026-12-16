@@ -3,6 +3,7 @@ import {
 	adNetworkField,
 	adsReadOperation as getOperation,
 	adsShow,
+	CAMPAIGN_FILTER_NETWORKS,
 	limitOption,
 	nextOption,
 	omitBlankIds,
@@ -190,7 +191,7 @@ export const adDescription: INodeProperties[] = [
 		placeholder: 'Add Filter',
 		default: {},
 		description:
-			'Needs at least one of Account ID, Ad ID, Campaign ID, Post ID or Social Post ID. Status and Limit alone are not enough.',
+			'Needs at least one filter that finds ads, such as Account ID, Ad ID or Post ID. Status and Limit alone are not enough.',
 		displayOptions: show('getAds'),
 		options: byName([
 			...commonFilters(300),
@@ -200,7 +201,7 @@ export const adDescription: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Only ads in this campaign',
-				displayOptions: onlyFor(['reddit', 'snapchat', 'tiktok', 'youtube']),
+				displayOptions: onlyFor(CAMPAIGN_FILTER_NETWORKS),
 				routing: query('campaignId'),
 			},
 			...statusOptions,
