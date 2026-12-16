@@ -31,4 +31,10 @@ Initial release: 82 operations across 17 resources.
 - Optional X/Twitter OAuth 2.0 Client ID and Client Secret (BYO keys, sent as `X-Twitter-OAuth2-Client-Id` / `X-Twitter-OAuth2-Client-Secret`)
 - Deprecated X/Twitter API Key and API Secret (OAuth 1.0a, sent as `X-Twitter-OAuth1-Api-Key` / `X-Twitter-OAuth1-Api-Secret`), working until X turns OAuth 1.0a off on March 31, 2027
 - Empty optional fields are never sent as headers
-- Usable from n8n's HTTP Request node for endpoints not covered by an operation
+- Usable from n8n's HTTP Request node for endpoints not covered by an operation. By default the HTTP Request node may send the credential only to `api.ayrshare.com`
+- The API key and Profile Key are trimmed, so a pasted trailing newline does not break requests
+
+### Safety
+
+- IDs placed in a request path are trimmed and URL-encoded. An empty, `.` or `..` ID is rejected before the request is sent, so it can't reach another endpoint
+- Message → Get Many leaves a blank Next Page Cursor out of the request

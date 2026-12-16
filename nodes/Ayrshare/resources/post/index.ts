@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 import { postCreateDescription } from './create';
 import { PLATFORM_OPTIONS } from '../shared';
 
@@ -60,7 +61,10 @@ export const postDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/post/{{$parameter.postId}}',
+						url: `=/post/${pathParameter('postId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -72,7 +76,10 @@ export const postDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/post/collaborators/{{$parameter.postId}}',
+						url: `=/post/collaborators/${pathParameter('postId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -84,7 +91,10 @@ export const postDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/post/redditFlair/{{$parameter.subreddit}}',
+						url: `=/post/redditFlair/${pathParameter('subreddit')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -96,7 +106,10 @@ export const postDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/post/youtubeCategories/{{$parameter.region}}',
+						url: `=/post/youtubeCategories/${pathParameter('region')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

@@ -1,4 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
+import { omitBlankNextCursor } from './nextCursor';
 
 const showOnlyForMessage = {
 	resource: ['message'],
@@ -41,7 +43,10 @@ export const messageDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/messages/{{$parameter.platform}}',
+						url: `=/messages/${pathParameter('platform')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -53,7 +58,10 @@ export const messageDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'POST',
-						url: '=/messages/{{$parameter.platform}}',
+						url: `=/messages/${pathParameter('platform')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -77,7 +85,10 @@ export const messageDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'PUT',
-						url: '=/messages/{{$parameter.platform}}/{{$parameter.conversationId}}',
+						url: `=/messages/${pathParameter('platform')}/${pathParameter('conversationId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -250,6 +261,7 @@ export const messageDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'next',
+						preSend: [omitBlankNextCursor],
 					},
 				},
 			},

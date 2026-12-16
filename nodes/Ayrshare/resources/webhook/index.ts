@@ -140,7 +140,7 @@ export const webhookDescription: INodeProperties[] = [
 		required: true,
 		default: '',
 		description:
-			'The new signing secret. Use a long random value. It is never returned. For 24 hours, deliveries carry signatures from both secrets in the X-Authorization-Content-SHA256-V2 header, so verify that header before you rotate.',
+			'The new signing secret. Use a long random value. It is never returned. For 24 hours, deliveries carry signatures from both secrets in the X-Authorization-Content-SHA256-V2 header, so verify that header before you rotate. The value is saved in the workflow, so set it with an expression that reads an n8n variable or external secret.',
 		displayOptions: {
 			show: {
 				resource: ['webhook'],
@@ -174,7 +174,7 @@ export const webhookDescription: INodeProperties[] = [
 				typeOptions: { password: true },
 				default: '',
 				description:
-					'Secret used to sign webhook deliveries (HMAC). Replaces the signing secret of every webhook on the profile at once. To change it without rejected deliveries, use Rotate Signing Secret instead.',
+					'Secret used to sign webhook deliveries (HMAC). Replaces the signing secret of every webhook on the profile at once. To change it without rejected deliveries, use Rotate Signing Secret instead. The value is saved in the workflow, so set it with an expression that reads an n8n variable or external secret.',
 				routing: {
 					send: {
 						type: 'body',

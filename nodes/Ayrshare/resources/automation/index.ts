@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 const showOnlyForAutomation = {
 	resource: ['automation'],
@@ -34,7 +35,10 @@ export const automationDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'DELETE',
-						url: '=/automations/{{$parameter.automationId}}',
+						url: `=/automations/${pathParameter('automationId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -46,7 +50,10 @@ export const automationDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/automations/{{$parameter.automationId}}',
+						url: `=/automations/${pathParameter('automationId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -58,7 +65,10 @@ export const automationDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/automations/{{$parameter.automationId}}/activity',
+						url: `=/automations/${pathParameter('automationId')}/activity`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -82,7 +92,10 @@ export const automationDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'PUT',
-						url: '=/automations/{{$parameter.automationId}}',
+						url: `=/automations/${pathParameter('automationId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

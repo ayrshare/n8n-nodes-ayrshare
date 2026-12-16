@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 const showOnlyForReview = {
 	resource: ['review'],
@@ -39,7 +40,10 @@ export const reviewDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/reviews/{{$parameter.reviewId}}',
+						url: `=/reviews/${pathParameter('reviewId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

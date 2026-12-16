@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForComments = {
@@ -35,7 +36,10 @@ export const commentsDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'DELETE',
-						url: '=/comments/{{$parameter.postId}}',
+						url: `=/comments/${pathParameter('postId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -47,7 +51,10 @@ export const commentsDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/comments/{{$parameter.postId}}',
+						url: `=/comments/${pathParameter('postId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -59,7 +66,10 @@ export const commentsDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'POST',
-						url: '=/comments/reply/{{$parameter.commentId}}',
+						url: `=/comments/reply/${pathParameter('commentId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

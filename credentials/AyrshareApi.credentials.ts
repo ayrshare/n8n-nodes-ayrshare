@@ -98,6 +98,49 @@ export class AyrshareApi implements ICredentialType {
 			description:
 				'Deprecated. For posting, works until March 31, 2027, when X turns off OAuth 1.0a. Your X app\'s API Key Secret (Consumer Secret), sent as the "X-Twitter-OAuth1-Api-Secret" header. Set it with the API Key. See the API Key field for what happens when both pairs are set.',
 		},
+		// n8n adds these two fields to every credential that has authenticate(), with
+		// All as the default. Declaring them here makes api.ayrshare.com the default,
+		// so the HTTP Request node does not send the API key and Profile Key to
+		// another host unless the user allows it. The Ayrshare node can always reach
+		// its own host, whatever is set here.
+		{
+			displayName: 'Allowed HTTP Request Domains',
+			name: 'allowedHttpRequestDomains',
+			type: 'options',
+			options: [
+				{
+					name: 'All',
+					value: 'all',
+					description: 'Allow all requests when used in the HTTP Request node',
+				},
+				{
+					name: 'None',
+					value: 'none',
+					description: 'Block all requests when used in the HTTP Request node',
+				},
+				{
+					name: 'Specific Domains',
+					value: 'domains',
+					description: 'Restrict requests to specific domains',
+				},
+			],
+			default: 'domains',
+			description:
+				'Where the HTTP Request node may send this credential. The Ayrshare node always calls api.ayrshare.com.',
+		},
+		{
+			displayName: 'Allowed Domains',
+			name: 'allowedDomains',
+			type: 'string',
+			default: 'api.ayrshare.com',
+			placeholder: 'api.ayrshare.com',
+			description: 'Comma-separated list of allowed domains (supports wildcards with *)',
+			displayOptions: {
+				show: {
+					allowedHttpRequestDomains: ['domains'],
+				},
+			},
+		},
 	];
 
 	// Programmatic authentication so the optional headers are only sent when
@@ -108,17 +151,20 @@ export class AyrshareApi implements ICredentialType {
 		credentials: ICredentialDataDecryptedObject,
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> {
+		// Keys are trimmed: a pasted key often ends in a newline, which Node rejects
+		// in a header, and a Profile Key of only spaces is the same as none.
 		const headers: Record<string, string> = {
 			...(requestOptions.headers as Record<string, string>),
-			Authorization: `Bearer ${credentials.apiKey as string}`,
+			Authorization: `Bearer ${String(credentials.apiKey ?? '').trim()}`,
 		};
 		// A Profile-Key set by an operation (e.g. Profile → Update/Delete/Unlink)
 		// takes precedence over the credential's own Profile Key. Presence is
 		// checked with `in`, not truthiness: if an operation's key expression
 		// resolves empty, the empty value must reach the API (which rejects it)
 		// rather than silently retargeting the request to the credential's profile.
-		if (credentials.profileKey && !('Profile-Key' in headers)) {
-			headers['Profile-Key'] = credentials.profileKey as string;
+		const profileKey = String(credentials.profileKey ?? '').trim();
+		if (profileKey && !('Profile-Key' in headers)) {
+			headers['Profile-Key'] = profileKey;
 		}
 		// The X headers carry the customer's own X app keys. A blank field is never
 		// sent. A field that is set is sent even when the other half of its pair is

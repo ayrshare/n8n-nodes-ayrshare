@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForHistory = {
@@ -30,7 +31,10 @@ export const historyDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/history/{{$parameter.postId}}',
+						url: `=/history/${pathParameter('postId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -42,7 +46,10 @@ export const historyDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/history/{{$parameter.platform}}',
+						url: `=/history/${pathParameter('platform')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -55,10 +62,13 @@ export const historyDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/history/{{$parameter.socialId}}',
+						url: `=/history/${pathParameter('socialId')}`,
 						qs: {
 							searchPlatformId: true,
 						},
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

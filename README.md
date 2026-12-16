@@ -41,7 +41,9 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Webhook** | Get History, List, Register, Rotate Signing Secret, Unregister |
 
 Anything not covered by an operation can be called with the same stored credential via
-n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*).
+n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*). By default the
+credential's **Allowed HTTP Request Domains** is set to `api.ayrshare.com`, so the HTTP Request
+node can't send your API key to another host. Change it in the credential only if you need to.
 
 ## Credentials
 
