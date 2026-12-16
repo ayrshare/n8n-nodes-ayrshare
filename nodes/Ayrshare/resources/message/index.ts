@@ -1,6 +1,25 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
-import { omitBlankNextCursor } from './nextCursor';
+import { metaPaginationNext, paginateList, returnAllFields, type ListConfig } from '../listOutput';
+
+// Messages are under `messages`. With Conversations Only they are conversation
+// details (the API spells the key `converstationsDetails`), or bare IDs.
+function messageResults(body: IDataObject): unknown[] {
+	for (const key of [
+		'messages',
+		'converstationsDetails',
+		'conversationsDetails',
+		'conversationIds',
+	]) {
+		if (Array.isArray(body[key])) return body[key] as unknown[];
+	}
+	return [];
+}
+
+const MESSAGES_LIST: ListConfig = {
+	results: messageResults,
+	cursor: { param: 'next', next: metaPaginationNext },
+};
 
 const showOnlyForMessage = {
 	resource: ['message'],
@@ -46,7 +65,11 @@ export const messageDescription: INodeProperties[] = [
 						url: `=/messages/${pathParameter('platform')}`,
 					},
 					send: {
+						paginate: true,
 						preSend: [validateRequestPath],
+					},
+					operations: {
+						pagination: paginateList(MESSAGES_LIST),
 					},
 				},
 			},
@@ -194,6 +217,7 @@ export const messageDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('message', ['getAll']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
@@ -230,38 +254,6 @@ export const messageDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'conversationsOnly',
-					},
-				},
-			},
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: {
-					minValue: 1,
-					maxValue: 100,
-				},
-				default: 50,
-				description: 'Max number of results to return',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'limit',
-					},
-				},
-			},
-			{
-				displayName: 'Next Page Cursor',
-				name: 'next',
-				type: 'string',
-				default: '',
-				description:
-					"Get the next page. Use meta.pagination.next from the previous response, and keep the same platform and filters. More pages exist while meta.pagination.hasMore is true. Each page holds up to 100 results. On X/Twitter, setting Limit reads X's live timeline instead of stored messages.",
-				routing: {
-					send: {
-						type: 'query',
-						property: 'next',
-						preSend: [omitBlankNextCursor],
 					},
 				},
 			},

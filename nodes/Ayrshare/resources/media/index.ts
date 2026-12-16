@@ -1,6 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
 import { pathParameter, validateRequestPath } from '../requestPath';
+import { limitField, paginateList, returnAllFields, type ListConfig } from '../listOutput';
+
+const AUDIO_SEARCH_LIST: ListConfig = {
+	results: 'audio',
+	pageSize: { param: 'limit', max: 100 },
+};
 
 const showOnlyForMedia = {
 	resource: ['media'],
@@ -40,6 +46,12 @@ export const mediaDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/media',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({}),
 					},
 				},
 			},
@@ -88,6 +100,12 @@ export const mediaDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/media/instagram/audio/search',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList(AUDIO_SEARCH_LIST),
 					},
 				},
 			},
@@ -218,6 +236,7 @@ export const mediaDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('media', ['getAll']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
@@ -374,6 +393,7 @@ export const mediaDescription: INodeProperties[] = [
 			},
 		},
 	},
+	limitField('media', ['searchInstagramAudio'], 100),
 	{
 		displayName: 'Additional Fields',
 		name: 'audioSearchOptions',
@@ -406,20 +426,6 @@ export const mediaDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'audioType',
-					},
-				},
-			},
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: { minValue: 1, maxValue: 100 },
-				default: 50,
-				description: 'Max number of results to return',
-				routing: {
-					send: {
-						type: 'query',
-						property: 'limit',
 					},
 				},
 			},

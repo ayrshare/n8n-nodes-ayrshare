@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
+import { paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForAnalytics = {
 	resource: ['analytics'],
@@ -60,6 +61,12 @@ export const analyticsDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/analytics/youTubePlaylists',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: 'playLists' }),
 					},
 				},
 			},
@@ -127,6 +134,7 @@ export const analyticsDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('analytics', ['getYouTubePlaylists']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',

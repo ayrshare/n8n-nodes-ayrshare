@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
+import { firstList, paginateList, returnAllFields } from '../listOutput';
 
 const showOnlyForReview = {
 	resource: ['review'],
@@ -56,6 +57,12 @@ export const reviewDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/reviews',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: firstList(['gmb', 'facebook']) }),
 					},
 				},
 			},
@@ -173,4 +180,5 @@ export const reviewDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('review', ['getAll']),
 ];

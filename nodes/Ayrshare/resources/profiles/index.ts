@@ -1,6 +1,19 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
 import { sendOptionalProfileKey, validateSessionId } from './linkSession';
+import { paginateList, returnAllFields, type ListConfig } from '../listOutput';
+
+// GET /profiles pages with pagination.nextCursor, sent back as `cursor`.
+function nextProfilesCursor(body: IDataObject): unknown {
+	const pagination = body.pagination as IDataObject | undefined;
+	return pagination?.hasMore === false ? undefined : pagination?.nextCursor;
+}
+
+const PROFILES_LIST: ListConfig = {
+	results: 'profiles',
+	pageSize: { param: 'limit', max: 5000 },
+	cursor: { param: 'cursor', next: nextProfilesCursor },
+};
 
 const showOnlyForProfiles = {
 	resource: ['profiles'],
@@ -105,6 +118,12 @@ export const profilesDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/profiles',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList(PROFILES_LIST),
 					},
 				},
 			},
@@ -590,4 +609,5 @@ export const profilesDescription: INodeProperties[] = [
 			},
 		],
 	},
+	...returnAllFields('profiles', ['getAll']),
 ];

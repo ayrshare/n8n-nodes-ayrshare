@@ -1,4 +1,11 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
+import { joinKeyedLists, paginateList, returnAllFields } from '../listOutput';
+
+// GET /hook/webhook lists every webhook under `webhooks` with All Webhooks on.
+// Otherwise it returns one object of the profile's webhook URLs, kept as one item.
+function webhookList(body: IDataObject): unknown[] {
+	return Array.isArray(body.webhooks) ? body.webhooks : [body];
+}
 
 const showOnlyForWebhook = {
 	resource: ['webhook'],
@@ -38,6 +45,12 @@ export const webhookDescription: INodeProperties[] = [
 						method: 'GET',
 						url: '/hook/history',
 					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: joinKeyedLists('action') }),
+					},
 				},
 			},
 			{
@@ -49,6 +62,12 @@ export const webhookDescription: INodeProperties[] = [
 					request: {
 						method: 'GET',
 						url: '/hook/webhook',
+					},
+					send: {
+						paginate: true,
+					},
+					operations: {
+						pagination: paginateList({ results: webhookList }),
 					},
 				},
 			},
@@ -154,6 +173,7 @@ export const webhookDescription: INodeProperties[] = [
 			},
 		},
 	},
+	...returnAllFields('webhook', ['getHistory', 'list']),
 	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
