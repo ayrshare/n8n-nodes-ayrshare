@@ -14,7 +14,9 @@ import { AD_TARGETING_NETWORKS } from '../nodes/Ayrshare/resources/adTargeting';
 import {
 	adNetworkField,
 	omitBlankIds,
+	requireAccountForCategories,
 	requireAdLookup,
+	requireInsightsTarget,
 } from '../nodes/Ayrshare/resources/ad/shared';
 import readmeText from '../README.md?raw';
 import changelogText from '../CHANGELOG.md?raw';
@@ -457,5 +459,119 @@ describe('Get Boosted Ads lookup filter', () => {
 		for (const network of ['reddit', 'snapchat', 'tiktok', 'youtube']) {
 			await expect(run(network, {})).resolves.toBeTruthy();
 		}
+	});
+});
+
+const fakeNode = (params: Record<string, unknown> = {}) =>
+	({
+		getNodeParameter: (name: string) => params[name],
+		getNode: () => ({ name: 'Ayrshare' }),
+	}) as unknown as IExecuteSingleFunctions;
+
+describe('Get Insights target check', () => {
+	const run = (qs: Record<string, unknown>) =>
+		requireInsightsTarget.call(fakeNode(), {
+			url: '/ads/facebook/insights',
+			qs,
+		} as IHttpRequestOptions);
+
+	it('runs on Get Insights', () => {
+		const op = operationsFor('ad').find((o) => o.value === 'getInsights')!;
+		expect(op.routing.send?.preSend).toEqual([validateRequestPath, requireInsightsTarget]);
+	});
+	it('stops the Ad level when IDs and Account ID are both empty', async () => {
+		for (const qs of [{ level: 'ad' }, { level: 'ad', ids: ' ', accountId: '' }]) {
+			await expect(run(qs)).rejects.toThrow('Get Insights needs IDs or an Account ID');
+		}
+	});
+	it('sends the Ad level with either one set, and leaves other levels to the IDs field', async () => {
+		await expect(run({ level: 'ad', ids: '1' })).resolves.toBeTruthy();
+		await expect(run({ level: 'ad', accountId: 'act_1' })).resolves.toBeTruthy();
+		await expect(run({ level: 'campaign', ids: '1' })).resolves.toBeTruthy();
+	});
+});
+
+describe('Search Interests special ad categories check', () => {
+	const run = (qs: Record<string, unknown>) =>
+		requireAccountForCategories.call(fakeNode(), {
+			url: '/ads/facebook/interests',
+			qs,
+		} as IHttpRequestOptions);
+
+	it('runs on Search Interests', () => {
+		const op = operationsFor('adTargeting').find((o) => o.value === 'searchInterests')!;
+		expect(op.routing.send?.preSend).toEqual([validateRequestPath, requireAccountForCategories]);
+	});
+	it('stops any category without an Account ID, since Facebook rejects it (code 101)', async () => {
+		for (const specialAdCategories of [['none'], ['housing', 'employment'], 'housing']) {
+			await expect(run({ search: 'x', specialAdCategories })).rejects.toThrow(
+				'Special Ad Categories needs an Account ID',
+			);
+		}
+	});
+	it('sends with an Account ID, or with no categories', async () => {
+		await expect(
+			run({ search: 'x', specialAdCategories: ['housing'], accountId: 'act_1' }),
+		).resolves.toBeTruthy();
+		await expect(run({ search: 'x', specialAdCategories: [] })).resolves.toBeTruthy();
+		await expect(run({ search: 'x' })).resolves.toBeTruthy();
+	});
+});
+
+describe('Ads per-network fields', () => {
+	// Every collection option limited to some networks, as the API docs list them.
+	const EXPECTED: Record<string, string[]> = {
+		'ad.getAds.filters.campaignId': ['reddit', 'snapchat', 'tiktok', 'youtube'],
+		'ad.getAds.filters.fbPostId': ['facebook'],
+		'ad.getAds.filters.includeBoostedByOthers': ['facebook', 'instagram', 'tiktok'],
+		'ad.getAds.filters.socialPostId': ['instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
+		'ad.getAds.filters.status': ['facebook', 'instagram', 'reddit'],
+		'ad.getAds.filters.statusActiveOrPaused': ['snapchat', 'tiktok'],
+		'ad.getAds.filters.statusYouTube': ['youtube'],
+		'ad.getHistory.filters.fbPostId': ['facebook'],
+		'ad.getHistory.filters.includeBoostedByOthers': ['facebook', 'instagram', 'tiktok'],
+		'ad.getHistory.filters.socialPostId': ['instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
+		'ad.getInsights.additionalFields.breakdowns': ['facebook', 'instagram'],
+		'ad.getInsights.additionalFields.next': ['facebook', 'instagram'],
+		'adAudience.getAll.additionalFields.limit': ['facebook', 'instagram', 'reddit', 'youtube'],
+		'adTargeting.searchCities.additionalFields.countryCode': ['youtube'],
+		'adTargeting.searchInterests.additionalFields.accountId': ['facebook', 'tiktok'],
+		'adTargeting.searchInterests.additionalFields.limit': ['facebook', 'instagram', 'tiktok'],
+		'adTargeting.searchInterests.additionalFields.next': ['facebook', 'instagram'],
+		'adTargeting.searchInterests.additionalFields.specialAdCategories': ['facebook'],
+	};
+
+	it('limits each option to the networks that accept it, and no others', () => {
+		const found: Record<string, string[]> = {};
+		for (const resource of ADS_RESOURCES) {
+			for (const collection of props.filter(
+				(p) =>
+					p.type === 'collection' &&
+					(p.displayOptions?.show?.resource as string[] | undefined)?.includes(resource),
+			)) {
+				for (const operation of collection.displayOptions!.show!.operation as string[]) {
+					for (const option of collection.options as INodeProperties[]) {
+						const networks = option.displayOptions?.show?.['/adNetwork'] as string[] | undefined;
+						if (networks) {
+							found[`${resource}.${operation}.${collection.name}.${option.name}`] = [
+								...networks,
+							].sort();
+						}
+					}
+				}
+			}
+		}
+		expect(found).toEqual(EXPECTED);
+	});
+	it('shows a collection only on the networks that have an option in it', () => {
+		const collectionNetworks = (resource: string, operation: string) =>
+			fieldsFor(resource, operation).find((p) => p.name === 'additionalFields')!.displayOptions!
+				.show!.adNetwork;
+		expect(collectionNetworks('ad', 'getAccounts')).toEqual(['facebook', 'instagram', 'snapchat']);
+		expect(collectionNetworks('adTargeting', 'searchInterests')).toEqual([
+			'facebook',
+			'instagram',
+			'tiktok',
+		]);
 	});
 });

@@ -5,25 +5,16 @@ import {
 	type INodeProperties,
 	type INodePropertyOptions,
 } from 'n8n-workflow';
-import { pathParameter } from '../requestPath';
+import { isBlank, omitBlankQuery, type PreSend } from '../blankQuery';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 export type AdNetwork =
-	| 'facebook'
-	| 'google'
-	| 'instagram'
-	| 'linkedin'
-	| 'pinterest'
-	| 'reddit'
-	| 'snapchat'
-	| 'tiktok'
-	| 'youtube';
+	'facebook' | 'google' | 'instagram' | 'reddit' | 'snapchat' | 'tiktok' | 'youtube';
 
 const AD_NETWORK_NAMES: Record<AdNetwork, string> = {
 	facebook: 'Facebook',
 	google: 'Google Ads',
 	instagram: 'Instagram',
-	linkedin: 'LinkedIn',
-	pinterest: 'Pinterest',
 	reddit: 'Reddit',
 	snapchat: 'Snapchat',
 	tiktok: 'TikTok',
@@ -84,31 +75,65 @@ export function onlyFor(networks: AdNetwork[]): INodeProperties['displayOptions'
 export const NEXT_PAGE_DESCRIPTION =
 	'The next value from the previous response, to get the next page of results';
 
-/**
- * Leaves a blank IDs field out of the request and trims a filled one.
- *
- * n8n sends an empty top-level field as `ids=`, and the API rejects an empty
- * `ids` (error 101). Get Insights at the Ad level is meant to work with IDs
- * left empty and Account ID set instead.
- */
-export async function omitBlankIds(
-	this: IExecuteSingleFunctions,
-	requestOptions: IHttpRequestOptions,
-): Promise<IHttpRequestOptions> {
-	const qs = requestOptions.qs;
-	if (qs && 'ids' in qs) {
-		const ids = qs.ids === undefined || qs.ids === null ? '' : String(qs.ids).trim();
-		if (ids) {
-			qs.ids = ids;
-		} else {
-			delete qs.ids;
-		}
-	}
-	return requestOptions;
+/** Display rules for one operation of an Ads resource, optionally on some networks only. */
+export function adsShow(resource: string) {
+	return (operation: string, networks?: AdNetwork[]): INodeProperties['displayOptions'] => ({
+		show: {
+			resource: [resource],
+			operation: [operation],
+			...(networks ? { adNetwork: networks } : {}),
+		},
+	});
 }
 
-const isBlank = (value: unknown) =>
-	value === undefined || value === null || String(value).trim() === '';
+/** A read-only Ads operation: a GET to the endpoint on the chosen network. */
+export function adsReadOperation(
+	name: string,
+	value: string,
+	endpoint: string,
+	action: string,
+	description: string,
+	checks: PreSend[] = [],
+) {
+	return {
+		name,
+		value,
+		action,
+		description,
+		routing: {
+			request: { method: 'GET' as const, url: adsUrl(endpoint) },
+			send: { preSend: [validateRequestPath, ...checks] },
+		},
+	};
+}
+
+export function limitOption(maxValue?: number): INodeProperties {
+	return {
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		typeOptions: { minValue: 1, ...(maxValue ? { maxValue } : {}) },
+		default: 50,
+		description: 'Max number of results to return',
+		routing: query('limit'),
+	};
+}
+
+export const nextOption: INodeProperties = {
+	displayName: 'Next Page',
+	name: 'next',
+	type: 'string',
+	default: '',
+	description: NEXT_PAGE_DESCRIPTION,
+	routing: query('next'),
+};
+
+/**
+ * Leaves a blank IDs field out of the request and trims a filled one. The API
+ * rejects `ids=` (error 101), and Get Insights at the Ad level is meant to work
+ * with IDs left empty and Account ID set instead.
+ */
+export const omitBlankIds = omitBlankQuery('ids');
 
 /**
  * Stops Get Boosted Ads on Facebook or Instagram before it is sent when no
@@ -133,6 +158,45 @@ export async function requireAdLookup(
 					'Add at least one of these filters: Account ID, Ad ID, Post ID or Social Post ID. Nothing was sent.',
 			},
 		);
+	}
+	return requestOptions;
+}
+
+/**
+ * Stops Get Insights at the Ad level before it is sent when both IDs and
+ * Account ID are empty. Every network except Google, where IDs is required,
+ * needs one of them, so the request would only come back as error 101.
+ */
+export async function requireInsightsTarget(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const qs = requestOptions.qs ?? {};
+	if (qs.level === 'ad' && isBlank(qs.ids) && isBlank(qs.accountId)) {
+		throw new NodeOperationError(this.getNode(), 'Get Insights needs IDs or an Account ID', {
+			description:
+				'Set IDs, or set Account ID under Additional Fields to report on the ads created through Ayrshare in that account. Nothing was sent.',
+		});
+	}
+	return requestOptions;
+}
+
+/**
+ * Stops Search Interests on Facebook before it is sent when Special Ad
+ * Categories is set without an Account ID. Facebook rejects that request with
+ * error 101, whatever the categories are.
+ */
+export async function requireAccountForCategories(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const qs = requestOptions.qs ?? {};
+	const categories = qs.specialAdCategories;
+	const hasCategories = Array.isArray(categories) ? categories.length > 0 : !isBlank(categories);
+	if (hasCategories && isBlank(qs.accountId)) {
+		throw new NodeOperationError(this.getNode(), 'Special Ad Categories needs an Account ID', {
+			description: 'Set Account ID under Additional Fields. Nothing was sent.',
+		});
 	}
 	return requestOptions;
 }

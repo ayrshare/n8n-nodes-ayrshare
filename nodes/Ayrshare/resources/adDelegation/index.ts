@@ -1,5 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { NEXT_PAGE_DESCRIPTION, query } from '../ad/shared';
+import { limitOption, nextOption } from '../ad/shared';
 
 const RESOURCE = 'adDelegation';
 
@@ -31,24 +31,6 @@ export const adDelegationDescription: INodeProperties[] = [
 		placeholder: 'Add Field',
 		default: {},
 		displayOptions: { show: { resource: [RESOURCE], operation: ['getAll'] } },
-		options: [
-			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: { minValue: 1, maxValue: 500 },
-				default: 50,
-				description: 'Max number of results to return',
-				routing: query('limit'),
-			},
-			{
-				displayName: 'Next Page',
-				name: 'next',
-				type: 'string',
-				default: '',
-				description: NEXT_PAGE_DESCRIPTION,
-				routing: query('next'),
-			},
-		],
+		options: [limitOption(500), nextOption],
 	},
 ];

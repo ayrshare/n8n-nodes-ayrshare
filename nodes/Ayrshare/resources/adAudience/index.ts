@@ -1,9 +1,10 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { validateRequestPath } from '../requestPath';
 import {
 	adNetworkField,
-	adsUrl,
-	NEXT_PAGE_DESCRIPTION,
+	adsReadOperation,
+	adsShow,
+	limitOption,
+	nextOption,
 	onlyFor,
 	query,
 	type AdNetwork,
@@ -16,9 +17,7 @@ export const AD_AUDIENCE_NETWORKS: Record<string, AdNetwork[]> = {
 	getAll: ['facebook', 'instagram', 'reddit', 'snapchat', 'youtube'],
 };
 
-const show = (operation: string) => ({
-	show: { resource: [RESOURCE], operation: [operation] },
-});
+const show = adsShow(RESOURCE);
 
 export const adAudienceDescription: INodeProperties[] = [
 	{
@@ -28,16 +27,13 @@ export const adAudienceDescription: INodeProperties[] = [
 		noDataExpression: true,
 		displayOptions: { show: { resource: [RESOURCE] } },
 		options: [
-			{
-				name: 'Get Many',
-				value: 'getAll',
-				action: 'Get many ad audiences',
-				description: 'Get the custom audiences in an ad account. Read only.',
-				routing: {
-					request: { method: 'GET', url: adsUrl('audiences') },
-					send: { preSend: [validateRequestPath] },
-				},
-			},
+			adsReadOperation(
+				'Get Many',
+				'getAll',
+				'audiences',
+				'Get many ad audiences',
+				'Get the custom audiences in an ad account. Read only.',
+			),
 		],
 		default: 'getAll',
 	},
@@ -63,23 +59,10 @@ export const adAudienceDescription: INodeProperties[] = [
 		displayOptions: show('getAll'),
 		options: [
 			{
-				displayName: 'Limit',
-				name: 'limit',
-				type: 'number',
-				typeOptions: { minValue: 1 },
-				default: 50,
-				description: 'Max number of results to return',
+				...limitOption(),
 				displayOptions: onlyFor(['facebook', 'instagram', 'reddit', 'youtube']),
-				routing: query('limit'),
 			},
-			{
-				displayName: 'Next Page',
-				name: 'next',
-				type: 'string',
-				default: '',
-				description: NEXT_PAGE_DESCRIPTION,
-				routing: query('next'),
-			},
+			nextOption,
 		],
 	},
 ];

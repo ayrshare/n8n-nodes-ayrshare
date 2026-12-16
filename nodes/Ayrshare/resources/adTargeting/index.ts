@@ -1,11 +1,13 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { validateRequestPath } from '../requestPath';
 import {
 	adNetworkField,
-	adsUrl,
-	NEXT_PAGE_DESCRIPTION,
+	adsReadOperation as getOperation,
+	adsShow,
+	limitOption,
+	nextOption,
 	onlyFor,
 	query,
+	requireAccountForCategories,
 	type AdNetwork,
 } from '../ad/shared';
 
@@ -19,42 +21,7 @@ export const AD_TARGETING_NETWORKS: Record<string, AdNetwork[]> = {
 	searchRegions: ['facebook', 'instagram', 'tiktok', 'youtube'],
 };
 
-const show = (operation: string, networks?: AdNetwork[]) => ({
-	show: {
-		resource: [RESOURCE],
-		operation: [operation],
-		...(networks ? { adNetwork: networks } : {}),
-	},
-});
-
-function getOperation(
-	name: string,
-	value: string,
-	endpoint: string,
-	action: string,
-	description: string,
-) {
-	return {
-		name,
-		value,
-		action,
-		description,
-		routing: {
-			request: { method: 'GET' as const, url: adsUrl(endpoint) },
-			send: { preSend: [validateRequestPath] },
-		},
-	};
-}
-
-const limitOption = (): INodeProperties => ({
-	displayName: 'Limit',
-	name: 'limit',
-	type: 'number',
-	typeOptions: { minValue: 1 },
-	default: 50,
-	description: 'Max number of results to return',
-	routing: query('limit'),
-});
+const show = adsShow(RESOURCE);
 
 export const adTargetingDescription: INodeProperties[] = [
 	{
@@ -84,6 +51,7 @@ export const adTargetingDescription: INodeProperties[] = [
 				'interests',
 				'Search interests to target',
 				'Find interest IDs to target an ad at. Read only.',
+				[requireAccountForCategories],
 			),
 			getOperation(
 				'Search Regions',
@@ -164,7 +132,7 @@ export const adTargetingDescription: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Field',
 		default: {},
-		displayOptions: show('searchInterests'),
+		displayOptions: show('searchInterests', ['facebook', 'instagram', 'tiktok']),
 		options: [
 			{
 				displayName: 'Account ID',
@@ -181,13 +149,8 @@ export const adTargetingDescription: INodeProperties[] = [
 				displayOptions: onlyFor(['facebook', 'instagram', 'tiktok']),
 			},
 			{
-				displayName: 'Next Page',
-				name: 'next',
-				type: 'string',
-				default: '',
-				description: NEXT_PAGE_DESCRIPTION,
+				...nextOption,
 				displayOptions: onlyFor(['facebook', 'instagram']),
-				routing: query('next'),
 			},
 			{
 				displayName: 'Special Ad Categories',

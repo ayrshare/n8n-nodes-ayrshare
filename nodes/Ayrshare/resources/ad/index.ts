@@ -1,18 +1,15 @@
-import type { IExecuteSingleFunctions, IHttpRequestOptions, INodeProperties } from 'n8n-workflow';
-
-type PreSend = (
-	this: IExecuteSingleFunctions,
-	requestOptions: IHttpRequestOptions,
-) => Promise<IHttpRequestOptions>;
-import { validateRequestPath } from '../requestPath';
+import type { INodeProperties } from 'n8n-workflow';
 import {
 	adNetworkField,
-	adsUrl,
-	NEXT_PAGE_DESCRIPTION,
+	adsReadOperation as getOperation,
+	adsShow,
+	limitOption,
+	nextOption,
 	omitBlankIds,
 	onlyFor,
 	query,
 	requireAdLookup,
+	requireInsightsTarget,
 	type AdNetwork,
 } from './shared';
 
@@ -27,56 +24,11 @@ export const AD_NETWORKS: Record<string, AdNetwork[]> = {
 	getInsights: ['facebook', 'google', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
 };
 
-const show = (operation: string, networks?: AdNetwork[]) => ({
-	show: {
-		resource: [RESOURCE],
-		operation: [operation],
-		...(networks ? { adNetwork: networks } : {}),
-	},
-});
-
-function getOperation(
-	name: string,
-	value: string,
-	endpoint: string,
-	action: string,
-	description: string,
-	checks: PreSend[] = [],
-) {
-	return {
-		name,
-		value,
-		action,
-		description,
-		routing: {
-			request: { method: 'GET' as const, url: adsUrl(endpoint) },
-			send: { preSend: [validateRequestPath, ...checks] },
-		},
-	};
-}
+const show = adsShow(RESOURCE);
 
 // Collection options in the order n8n lint expects: by label, ignoring case.
 const byName = (list: INodeProperties[]) =>
 	[...list].sort((a, b) => a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase()));
-
-const limitOption = (maxValue?: number): INodeProperties => ({
-	displayName: 'Limit',
-	name: 'limit',
-	type: 'number',
-	typeOptions: { minValue: 1, ...(maxValue ? { maxValue } : {}) },
-	default: 50,
-	description: 'Max number of results to return',
-	routing: query('limit'),
-});
-
-const nextOption: INodeProperties = {
-	displayName: 'Next Page',
-	name: 'next',
-	type: 'string',
-	default: '',
-	description: NEXT_PAGE_DESCRIPTION,
-	routing: query('next'),
-};
 
 const dateOption = (displayName: string, name: string, description: string): INodeProperties => ({
 	displayName,
@@ -210,6 +162,7 @@ export const adDescription: INodeProperties[] = [
 				'insights',
 				'Get ad insights',
 				'Get performance metrics for campaigns, ad sets or ads. Read only.',
+				[requireInsightsTarget],
 			),
 		],
 		default: 'getAds',
@@ -384,7 +337,7 @@ export const adDescription: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description:
-					'The ad account ID. At the Ad level with IDs left empty, reports on the ads created through Ayrshare in this account.',
+					'The ad account ID. On Google, the 10-digit customer ID. On the other networks, at the Ad level you can set it instead of IDs to report on the ads created through Ayrshare in this account.',
 				routing: query('accountId'),
 			},
 			{
