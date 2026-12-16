@@ -68,8 +68,7 @@ export const webhookDescription: INodeProperties[] = [
 				name: 'Rotate Signing Secret',
 				value: 'rotateSecret',
 				action: 'Rotate the webhook signing secret',
-				description:
-					'Replace the secret that signs every webhook of the profile. Deliveries are signed with both the old and the new secret for 24 hours.',
+				description: 'Replace the signing secret, with a 24-hour grace window',
 				routing: {
 					request: {
 						method: 'POST',
