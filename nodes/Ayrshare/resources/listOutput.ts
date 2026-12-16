@@ -1,5 +1,6 @@
 import {
 	NodeApiError,
+	NodeOperationError,
 	type DeclarativeRestApiSettings,
 	type IDataObject,
 	type IExecutePaginationFunctions,
@@ -37,6 +38,12 @@ export interface ListConfig {
 	 * when an error response only means there are no results.
 	 */
 	noResults?: (body: IDataObject) => boolean;
+	/**
+	 * The per-network errors of a response that can partly succeed, such as
+	 * Comment Get Many's `errors` list. With results, each is output as an item
+	 * too; with no results, the response is thrown as an error.
+	 */
+	errors?: (body: IDataObject) => IDataObject[];
 }
 
 type ResultOptions = DeclarativeRestApiSettings.ResultOptions;
@@ -46,6 +53,10 @@ const CREDENTIAL_TYPE = 'ayrshareApi';
 /** The longest single wait, and the most waiting in one run, when the API asks for a pause. */
 const MAX_PAUSE_SECONDS = 60;
 const MAX_TOTAL_PAUSE_SECONDS = 180;
+
+/** Most times one page is read again after a pause, and most pages one run reads. */
+const MAX_REREADS = 3;
+const MAX_PAGES = 1000;
 
 function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -93,6 +104,13 @@ function pauseSeconds(body: unknown): number | undefined {
 		: undefined;
 }
 
+/** True for an Ayrshare error object, or a body that holds one at its top level. */
+function holdsApiError(body: unknown): boolean {
+	if (!isObject(body)) return false;
+	const isError = (value: unknown) => isObject(value) && value.status === 'error';
+	return isError(body) || Object.values(body).some(isError);
+}
+
 function nextCursor(config: ListConfig, body: unknown): string | undefined {
 	if (!config.cursor || !isObject(body)) return undefined;
 	const next = config.cursor.next(body);
@@ -125,10 +143,15 @@ export function paginateList(config: ListConfig) {
 	): Promise<INodeExecutionData[]> {
 		const returnAll = this.getNodeParameter('returnAll', false) as boolean;
 		const limit = returnAll ? Infinity : Number(this.getNodeParameter('limit', 50));
+		if (!(limit === Infinity || (Number.isInteger(limit) && limit >= 1))) {
+			throw new NodeOperationError(this.getNode(), 'Limit must be a whole number of 1 or more');
+		}
 		const results: unknown[] = [];
 		const seen = new Set<string>();
 		let cursor: string | undefined;
 		let waited = 0;
+		let rereads = 0;
+		let pages = 0;
 		// waits as the API asked, if the run's waiting time allows; false when it doesn't
 		const pause = async (seconds: number): Promise<boolean> => {
 			if (waited + seconds > MAX_TOTAL_PAUSE_SECONDS) return false;
@@ -157,7 +180,7 @@ export function paginateList(config: ListConfig) {
 				} as IHttpRequestOptions,
 			)) as IN8nHttpFullResponse;
 			const body: unknown = response.body;
-			if (response.statusCode >= 400) {
+			if (response.statusCode < 200 || response.statusCode >= 300) {
 				if (isObject(body) && config.noResults?.(body)) break;
 				// asked to pause before this page was read: wait, then send the same request
 				const wait = pauseSeconds(body);
@@ -171,20 +194,40 @@ export function paginateList(config: ListConfig) {
 					{ httpCode: String(response.statusCode) },
 				);
 			}
-			const page = extractResults(config, body);
+			const failures = isObject(body) ? (config.errors?.(body) ?? []) : [];
+			const found = extractResults(config, body);
+			// an error sent with HTTP 2xx: nothing found, or a real error to throw
+			if (!found.length && (failures.length || holdsApiError(body))) {
+				if (isObject(body) && config.noResults?.(body)) break;
+				throw new NodeApiError(this.getNode(), body as JsonObject, {
+					httpCode: String(response.statusCode),
+				});
+			}
+			const page = [...found, ...failures];
 			const next = nextCursor(config, body);
 			// a paused read: `partial: true` with the time to wait
 			const wait = isObject(body) && body.partial === true ? pauseSeconds(body) : undefined;
 
 			// paused with no cursor: this page is incomplete, so read it again after the wait
-			if (wait !== undefined && next === undefined && (await pause(wait))) continue;
+			if (
+				wait !== undefined &&
+				next === undefined &&
+				rereads < MAX_REREADS &&
+				(await pause(wait))
+			) {
+				rereads++;
+				continue;
+			}
 			results.push(...page);
+			pages++;
 
-			// stop on an empty page or a cursor already used, so a bad cursor can't loop
-			if (!page.length || next === undefined || seen.has(next)) break;
+			// a filtered page can be empty while the API still has more, so only the
+			// cursor decides; a cursor already used or a page cap stops a bad cursor
+			if (next === undefined || seen.has(next) || pages >= MAX_PAGES) break;
 			if (results.length >= limit) break;
 			seen.add(next);
 			cursor = next;
+			rereads = 0;
 
 			// paused with a cursor to where it stopped: wait before reading on, or stop
 			if (wait !== undefined && !(await pause(wait))) break;
@@ -223,14 +266,22 @@ export function returnAllFields(resource: string, operations: string[]): INodePr
 	];
 }
 
-/** Limit alone, for search operations whose API returns one capped page and no cursor. */
-export function limitField(resource: string, operations: string[], max: number): INodeProperties {
+/**
+ * Limit alone, for search operations that make one request: their API returns one
+ * capped page, or has a daily call limit that paging would use up.
+ */
+export function limitField(
+	resource: string,
+	operations: string[],
+	max: number,
+	min = 1,
+): INodeProperties {
 	return {
 		displayName: 'Limit',
 		name: 'limit',
 		type: 'number',
 		typeOptions: {
-			minValue: 1,
+			minValue: min,
 			maxValue: max,
 		},
 		default: 50,

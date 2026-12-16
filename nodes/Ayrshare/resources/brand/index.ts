@@ -1,6 +1,12 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
-import { firstList, limitField, paginateList, returnAllFields, type ListConfig } from '../listOutput';
+import {
+	firstList,
+	limitField,
+	paginateList,
+	returnAllFields,
+	type ListConfig,
+} from '../listOutput';
 
 const KEYWORD_SEARCH_LIST: ListConfig = {
 	results: 'tweets',
@@ -43,7 +49,8 @@ export const brandDescription: INodeProperties[] = [
 				name: 'Search Keyword',
 				value: 'searchKeyword',
 				action: 'Search posts by keyword',
-				description: 'Search recent public posts matching a keyword. Currently supported on X/Twitter (requires X credentials).',
+				description:
+					'Search recent public posts matching a keyword. Currently supported on X/Twitter (requires X credentials).',
 				routing: {
 					request: {
 						method: 'GET',
@@ -245,6 +252,7 @@ export const brandDescription: INodeProperties[] = [
 			},
 		},
 	},
-	limitField('brand', ['searchKeyword'], 100),
+	// the API takes 10 to 100 tweets
+	limitField('brand', ['searchKeyword'], 100, 10),
 	...returnAllFields('brand', ['searchPages']),
 ];
