@@ -796,6 +796,20 @@ describe('list operations', () => {
 		).rejects.toMatchObject({ httpCode: '200' });
 	});
 
+	it('keeps the failed networks of Comment Get Many when Limit cuts the comments', async () => {
+		const failed = { platform: 'instagram', status: 'error', code: 485, message: 'Story expired' };
+		const { items } = await runList(
+			pagination('comments', 'getAll'),
+			[{ status: 'partial', facebook: [{ id: 1 }, { id: 2 }, { id: 3 }], errors: [failed] }],
+			{ returnAll: false, limit: 2 },
+		);
+		expect(items).toEqual([
+			{ platform: 'facebook', id: 1 },
+			{ platform: 'facebook', id: 2 },
+			failed,
+		]);
+	});
+
 	it('throws a Brand Search Pages error sent with HTTP 200', async () => {
 		await expect(
 			runList(pagination('brand', 'searchPages'), [

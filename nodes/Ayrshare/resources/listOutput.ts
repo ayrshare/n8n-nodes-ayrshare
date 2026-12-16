@@ -154,8 +154,12 @@ export function paginateList(config: ListConfig) {
 		let waited = 0;
 		let rereads = 0;
 		let pages = 0;
+		// failed networks of a partial response, output after the results and never
+		// cut by Limit, so a failure is not hidden
+		const errorItems: unknown[] = [];
 		// a paused page waiting to be read again, kept in case its reread never comes
 		let pending: unknown[] = [];
+		let pendingErrors: unknown[] = [];
 		// waits as the API asked, if the run's waiting time allows; false when it doesn't
 		const pause = async (seconds: number): Promise<boolean> => {
 			if (seconds > MAX_PAUSE_SECONDS || waited + seconds > MAX_TOTAL_PAUSE_SECONDS) return false;
@@ -192,6 +196,7 @@ export function paginateList(config: ListConfig) {
 				if (wait !== undefined) {
 					if (await pause(wait)) continue;
 					results.push(...pending);
+					errorItems.push(...pendingErrors);
 					if (results.length) break;
 				}
 				throw await apiError(this, body, response.statusCode);
@@ -208,7 +213,7 @@ export function paginateList(config: ListConfig) {
 				if (isObject(body) && config.noResults?.(body)) break;
 				throw await apiError(this, body, response.statusCode);
 			}
-			const page = [...found, ...failures];
+			const page = found;
 			const next = nextCursor(config, body);
 			// a paused read: `partial: true` with the time to wait
 			const wait = isObject(body) && body.partial === true ? pauseSeconds(body) : undefined;
@@ -222,10 +227,13 @@ export function paginateList(config: ListConfig) {
 			) {
 				rereads++;
 				pending = page;
+				pendingErrors = failures;
 				continue;
 			}
 			pending = [];
+			pendingErrors = [];
 			results.push(...page);
+			errorItems.push(...failures);
 			pages++;
 
 			// a filtered page can be empty while the API still has more, so only the
@@ -240,7 +248,7 @@ export function paginateList(config: ListConfig) {
 			if (wait !== undefined && !(await pause(wait))) break;
 		}
 
-		return toItems(results.slice(0, limit));
+		return toItems([...results.slice(0, limit), ...errorItems]);
 	};
 }
 
