@@ -17,6 +17,11 @@ import { generateDescription } from './resources/generate';
 import { brandDescription } from './resources/brand';
 import { automationDescription } from './resources/automation';
 import { feedDescription } from './resources/feed';
+import { adDescription } from './resources/ad';
+import { adAudienceDescription } from './resources/adAudience';
+import { adDelegationDescription } from './resources/adDelegation';
+import { adTargetingDescription } from './resources/adTargeting';
+import { googleAdsCampaignDescription } from './resources/googleAdsCampaign';
 
 export class Ayrshare implements INodeType {
 	description: INodeTypeDescription = {
@@ -55,6 +60,22 @@ export class Ayrshare implements INodeType {
 				noDataExpression: true,
 				options: [
 					{
+						name: 'Ad',
+						value: 'ad',
+					},
+					{
+						name: 'Ad Audience',
+						value: 'adAudience',
+					},
+					{
+						name: 'Ad Delegation',
+						value: 'adDelegation',
+					},
+					{
+						name: 'Ad Targeting',
+						value: 'adTargeting',
+					},
+					{
 						name: 'Analytics',
 						value: 'analytics',
 					},
@@ -77,6 +98,10 @@ export class Ayrshare implements INodeType {
 					{
 						name: 'Generation',
 						value: 'generate',
+					},
+					{
+						name: 'Google Ads Campaign',
+						value: 'googleAdsCampaign',
 					},
 					{
 						name: 'Hashtag',
@@ -147,6 +172,11 @@ export class Ayrshare implements INodeType {
 			...brandDescription,
 			...automationDescription,
 			...feedDescription,
+			...adDescription,
+			...adAudienceDescription,
+			...adDelegationDescription,
+			...adTargetingDescription,
+			...googleAdsCampaignDescription,
 		],
 	};
 }

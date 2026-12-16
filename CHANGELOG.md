@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Initial release: 95 operations across 18 resources.
+Initial release: 107 operations across 23 resources.
 
 ### Resources
 
@@ -24,6 +24,11 @@ Initial release: 95 operations across 18 resources.
 - **Review**: Delete Reply, Get, Get Many, Reply
 - **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post
 - **Webhook**: Get History, List, Register, Rotate Signing Secret, Unregister
+- **Ad**: Get Ad Accounts, Get Ad History, Get Boosted Ads, Get Campaigns, Get Insights (Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok, YouTube)
+- **Ad Audience**: Get Many
+- **Ad Delegation**: Get Many
+- **Ad Targeting**: Get DSA Recommendations, Search Cities, Search Interests, Search Regions
+- **Google Ads Campaign**: Get
 
 ### Credential
 
@@ -39,3 +44,4 @@ Initial release: 95 operations across 18 resources.
 
 - IDs placed in a request path are trimmed and URL-encoded. An empty, `.` or `..` ID is rejected before the request is sent, so it can't reach another endpoint
 - Message → Get Many leaves a blank Next Page Cursor out of the request
+- The Ads operations only read data. None of them boost, create or change an ad, so none spend money

@@ -18,7 +18,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-95 operations across 18 resources:
+107 operations across 23 resources:
 
 | Resource | Operations |
 |---|---|
@@ -40,6 +40,13 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Review** | Delete Reply, Get, Get Many, Reply (Facebook Pages / Google Business Profile) |
 | **Validation** | Check Post Length, Check Subreddit, Moderate Content, Validate Post |
 | **Webhook** | Get History, List, Register, Rotate Signing Secret, Unregister |
+| **Ad** | Get Ad Accounts, Get Ad History, Get Boosted Ads, Get Campaigns (Facebook/Instagram), Get Insights |
+| **Ad Audience** | Get Many |
+| **Ad Delegation** | Get Many (boost delegations) |
+| **Ad Targeting** | Get DSA Recommendations (Facebook/Instagram), Search Cities, Search Interests, Search Regions |
+| **Google Ads Campaign** | Get |
+
+**Ads:** the five Ads resources only read data. None of them boost a post, create a campaign or change an ad, so none of them spend money. Each operation has a **Network** field listing the networks its endpoint supports: Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok or YouTube. The Ads API needs a Launch, Business or Enterprise plan. Run **Ad Delegation → Get Many** with a credential that has no Profile Key.
 
 Anything not covered by an operation can be called with the same stored credential via
 n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*). By default the
@@ -143,4 +150,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 95 operations across 18 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
+- **0.1.0**: initial release. 107 operations across 23 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
