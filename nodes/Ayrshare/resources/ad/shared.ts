@@ -1,8 +1,9 @@
-import type {
-	IExecuteSingleFunctions,
-	IHttpRequestOptions,
-	INodeProperties,
-	INodePropertyOptions,
+import {
+	NodeOperationError,
+	type IExecuteSingleFunctions,
+	type IHttpRequestOptions,
+	type INodeProperties,
+	type INodePropertyOptions,
 } from 'n8n-workflow';
 import { pathParameter } from '../requestPath';
 
@@ -102,6 +103,36 @@ export async function omitBlankIds(
 		} else {
 			delete qs.ids;
 		}
+	}
+	return requestOptions;
+}
+
+const isBlank = (value: unknown) =>
+	value === undefined || value === null || String(value).trim() === '';
+
+/**
+ * Stops Get Boosted Ads on Facebook or Instagram before it is sent when no
+ * lookup filter is set. Those networks need at least one of them, and every
+ * filter is optional in the node, so the empty request would only come back
+ * as error 101.
+ */
+export async function requireAdLookup(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const network = this.getNodeParameter('adNetwork') as AdNetwork;
+	if (network !== 'facebook' && network !== 'instagram') return requestOptions;
+	const qs = requestOptions.qs ?? {};
+	const lookups = ['accountId', 'adId', 'postId', 'fbPostId', 'socialPostId'];
+	if (lookups.every((key) => isBlank(qs[key]))) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`${AD_NETWORK_NAMES[network]} needs a filter to find boosted ads`,
+			{
+				description:
+					'Add at least one of these filters: Account ID, Ad ID, Post ID or Social Post ID. Nothing was sent.',
+			},
+		);
 	}
 	return requestOptions;
 }

@@ -217,7 +217,7 @@ export const adTargetingDescription: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. California',
 		description:
-			'The region name to look for, in full or in part. Leave empty to list every region.',
+			'The region name to look for, in full or in part. Left empty, you get a mixed sample of regions from many countries, not a full list.',
 		displayOptions: show('searchRegions', ['facebook', 'instagram']),
 		routing: query('search'),
 	},

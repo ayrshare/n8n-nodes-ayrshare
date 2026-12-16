@@ -11,7 +11,11 @@ import { pathParameter, validateRequestPath } from '../nodes/Ayrshare/resources/
 import { AD_NETWORKS } from '../nodes/Ayrshare/resources/ad';
 import { AD_AUDIENCE_NETWORKS } from '../nodes/Ayrshare/resources/adAudience';
 import { AD_TARGETING_NETWORKS } from '../nodes/Ayrshare/resources/adTargeting';
-import { adNetworkField, omitBlankIds } from '../nodes/Ayrshare/resources/ad/shared';
+import {
+	adNetworkField,
+	omitBlankIds,
+	requireAdLookup,
+} from '../nodes/Ayrshare/resources/ad/shared';
 import readmeText from '../README.md?raw';
 import changelogText from '../CHANGELOG.md?raw';
 
@@ -254,15 +258,33 @@ describe('Ad fields', () => {
 			expect(level.routing?.send?.property).toBe('level');
 		}
 	});
-	it('needs IDs for Google insights only', () => {
+	it('needs IDs on Google, and on Facebook and Instagram above the Ad level', () => {
 		const ids = fieldsFor('ad', 'getInsights').filter((p) => p.name === 'ids');
-		const google = ids.find((p) =>
-			(p.displayOptions?.show?.adNetwork as string[]).includes('google'),
-		)!;
-		const others = ids.find((p) => p !== google)!;
-		expect(google.required).toBe(true);
-		expect(others.required).toBeFalsy();
-		expect(others.displayOptions?.show?.adNetwork).not.toContain('google');
+		const shown = (network: string, level: string) =>
+			ids.filter((p) => {
+				const show = p.displayOptions!.show!;
+				const levels = show.level as string[] | undefined;
+				return (
+					(show.adNetwork as string[]).includes(network) && (!levels || levels.includes(level))
+				);
+			});
+		const levelsOf: Record<string, string[]> = {
+			facebook: ['ad', 'adSet', 'campaign'],
+			google: ['ad', 'adSet', 'campaign'],
+			instagram: ['ad', 'adSet', 'campaign'],
+			reddit: ['ad'],
+			snapchat: ['ad'],
+			tiktok: ['ad'],
+			youtube: ['ad'],
+		};
+		for (const [network, levels] of Object.entries(levelsOf)) {
+			for (const level of levels) {
+				const fields = shown(network, level);
+				expect(fields, `${network} ${level}`).toHaveLength(1);
+				const needed = network === 'google' || level !== 'ad';
+				expect(Boolean(fields[0].required), `${network} ${level}`).toBe(needed);
+			}
+		}
 	});
 	it('offers only the breakdowns Meta accepts', () => {
 		const breakdowns = collectionOptions('ad', 'getInsights', 'additionalFields').find(
@@ -387,7 +409,7 @@ describe('Get Insights IDs', () => {
 
 	it('runs whenever IDs is sent, on every network', () => {
 		const ids = fieldsFor('ad', 'getInsights').filter((p) => p.name === 'ids');
-		expect(ids).toHaveLength(2);
+		expect(ids).toHaveLength(3);
 		for (const f of ids) expect(f.routing?.send?.preSend).toContain(omitBlankIds);
 	});
 	it('leaves blank IDs out, since the API rejects ids= (code 101)', async () => {
@@ -402,5 +424,38 @@ describe('Get Insights IDs', () => {
 			level: 'campaign',
 		});
 		expect((await run()).qs).toBeUndefined();
+	});
+});
+
+describe('Get Boosted Ads lookup filter', () => {
+	const run = (adNetwork: string, qs: Record<string, unknown>) =>
+		requireAdLookup.call(
+			{
+				getNodeParameter: (name: string) => (name === 'adNetwork' ? adNetwork : undefined),
+				getNode: () => ({ name: 'Ayrshare' }),
+			} as unknown as IExecuteSingleFunctions,
+			{ url: `/ads/${adNetwork}/ads`, qs } as IHttpRequestOptions,
+		);
+
+	it('runs on Get Boosted Ads', () => {
+		const op = operationsFor('ad').find((o) => o.value === 'getAds')!;
+		expect(op.routing.send?.preSend).toEqual([validateRequestPath, requireAdLookup]);
+	});
+	it('stops Facebook and Instagram before sending when no lookup filter is set', async () => {
+		for (const network of ['facebook', 'instagram']) {
+			for (const qs of [{}, { status: 'active', limit: 50 }, { accountId: '  ', adId: '' }]) {
+				await expect(run(network, qs)).rejects.toThrow('needs a filter to find boosted ads');
+			}
+		}
+	});
+	it('sends when any one lookup filter is set', async () => {
+		for (const key of ['accountId', 'adId', 'postId', 'fbPostId', 'socialPostId']) {
+			await expect(run('facebook', { [key]: 'x1' })).resolves.toBeTruthy();
+		}
+	});
+	it('leaves the other networks to the API, where every filter is optional', async () => {
+		for (const network of ['reddit', 'snapchat', 'tiktok', 'youtube']) {
+			await expect(run(network, {})).resolves.toBeTruthy();
+		}
 	});
 });

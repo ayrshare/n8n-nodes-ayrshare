@@ -1,4 +1,9 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IExecuteSingleFunctions, IHttpRequestOptions, INodeProperties } from 'n8n-workflow';
+
+type PreSend = (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+) => Promise<IHttpRequestOptions>;
 import { validateRequestPath } from '../requestPath';
 import {
 	adNetworkField,
@@ -7,6 +12,7 @@ import {
 	omitBlankIds,
 	onlyFor,
 	query,
+	requireAdLookup,
 	type AdNetwork,
 } from './shared';
 
@@ -35,6 +41,7 @@ function getOperation(
 	endpoint: string,
 	action: string,
 	description: string,
+	checks: PreSend[] = [],
 ) {
 	return {
 		name,
@@ -43,7 +50,7 @@ function getOperation(
 		description,
 		routing: {
 			request: { method: 'GET' as const, url: adsUrl(endpoint) },
-			send: { preSend: [validateRequestPath] },
+			send: { preSend: [validateRequestPath, ...checks] },
 		},
 	};
 }
@@ -188,6 +195,7 @@ export const adDescription: INodeProperties[] = [
 				'ads',
 				'Get boosted ads',
 				'Get boosted ads with their status, budget and results. Read only.',
+				[requireAdLookup],
 			),
 			getOperation(
 				'Get Campaigns',
@@ -320,10 +328,28 @@ export const adDescription: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		placeholder: 'e.g. 120210000000000001,120210000000000002',
+		placeholder: 'e.g. 1234567890,2345678901',
 		description:
-			'Comma-separated campaign, ad group or ad IDs from Google Ads Campaign → Create, up to 50',
+			'Comma-separated campaign, ad group or ad IDs, up to 50, all from one Google Ads account',
 		displayOptions: show('getInsights', ['google']),
+		routing: { send: { type: 'query', property: 'ids', preSend: [omitBlankIds] } },
+	},
+	{
+		displayName: 'IDs',
+		name: 'ids',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 120210000000000001,120210000000000002',
+		description: 'Comma-separated campaign or ad set IDs, up to 50',
+		displayOptions: {
+			show: {
+				resource: [RESOURCE],
+				operation: ['getInsights'],
+				adNetwork: ['facebook', 'instagram'],
+				level: ['adSet', 'campaign'],
+			},
+		},
 		routing: { send: { type: 'query', property: 'ids', preSend: [omitBlankIds] } },
 	},
 	{
@@ -333,15 +359,15 @@ export const adDescription: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. 120210000000000001,120210000000000002',
 		description:
-			'Comma-separated campaign, ad set or ad IDs, up to 50. Needed for the Campaign and Ad Set levels. At the Ad level you can leave it empty and set Account ID instead.',
-		displayOptions: show('getInsights', [
-			'facebook',
-			'instagram',
-			'reddit',
-			'snapchat',
-			'tiktok',
-			'youtube',
-		]),
+			'Comma-separated ad IDs, up to 50. Leave empty and set Account ID to report on the ads created through Ayrshare in that account.',
+		displayOptions: {
+			show: {
+				resource: [RESOURCE],
+				operation: ['getInsights'],
+				adNetwork: ['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
+				level: ['ad'],
+			},
+		},
 		routing: { send: { type: 'query', property: 'ids', preSend: [omitBlankIds] } },
 	},
 	{
