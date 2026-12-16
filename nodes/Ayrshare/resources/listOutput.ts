@@ -43,9 +43,9 @@ type ResultOptions = DeclarativeRestApiSettings.ResultOptions;
 
 const CREDENTIAL_TYPE = 'ayrshareApi';
 
-/** Most pauses one run waits for, and the longest wait, when the API asks for a pause. */
-const MAX_PAUSES = 3;
+/** The longest single wait, and the most waiting in one run, when the API asks for a pause. */
 const MAX_PAUSE_SECONDS = 60;
+const MAX_TOTAL_PAUSE_SECONDS = 180;
 
 function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -80,15 +80,16 @@ export function extractResults(config: ListConfig, body: unknown): unknown[] {
 }
 
 /**
- * Seconds the API asks the caller to wait (`retryAfterSeconds`), capped. Facebook
- * and Instagram history reads send it with `partial: true`, or with error code 444
- * when the pause comes before any post is read.
+ * Seconds the API asks the caller to wait (`retryAfterSeconds`), from 1 second up
+ * to a cap, so a zero can't repeat a request without end. Facebook and Instagram
+ * history reads send it with `partial: true`, or with error code 444 when the
+ * pause comes before any post is read.
  */
 function pauseSeconds(body: unknown): number | undefined {
 	if (!isObject(body) || typeof body.retryAfterSeconds !== 'number') return undefined;
 	const seconds = body.retryAfterSeconds;
 	return Number.isFinite(seconds) && seconds >= 0
-		? Math.min(seconds, MAX_PAUSE_SECONDS)
+		? Math.min(Math.max(seconds, 1), MAX_PAUSE_SECONDS)
 		: undefined;
 }
 
@@ -110,8 +111,9 @@ function nextCursor(config: ListConfig, body: unknown): string | undefined {
  * told apart from an object once a list has one element. It reads error
  * responses too, so an endpoint that answers "nothing found" with an HTTP
  * error (see `noResults`) gives no items. When the API asks for a pause
- * (`retryAfterSeconds`), it waits and goes on, at most `MAX_PAUSES` times. Any
- * other error response is thrown.
+ * (`retryAfterSeconds`), it waits and goes on, for up to `MAX_TOTAL_PAUSE_SECONDS`
+ * in all; after that it returns the results read so far. Any other error
+ * response is thrown.
  *
  * The operation's preSend hooks, such as the path checks, have already run on
  * `requestData` before n8n calls this function, so they still apply here.
@@ -126,7 +128,14 @@ export function paginateList(config: ListConfig) {
 		const results: unknown[] = [];
 		const seen = new Set<string>();
 		let cursor: string | undefined;
-		let pauses = 0;
+		let waited = 0;
+		// waits as the API asked, if the run's waiting time allows; false when it doesn't
+		const pause = async (seconds: number): Promise<boolean> => {
+			if (waited + seconds > MAX_TOTAL_PAUSE_SECONDS) return false;
+			waited += seconds;
+			await sleep(seconds * 1000);
+			return true;
+		};
 
 		for (;;) {
 			const qs: IDataObject = { ...(requestData.options.qs ?? {}) };
@@ -150,12 +159,11 @@ export function paginateList(config: ListConfig) {
 			const body: unknown = response.body;
 			if (response.statusCode >= 400) {
 				if (isObject(body) && config.noResults?.(body)) break;
-				// asked to pause before any result was read: wait, then send the same request
+				// asked to pause before this page was read: wait, then send the same request
 				const wait = pauseSeconds(body);
-				if (wait !== undefined && pauses < MAX_PAUSES) {
-					pauses++;
-					await sleep(wait * 1000);
-					continue;
+				if (wait !== undefined) {
+					if (await pause(wait)) continue;
+					if (results.length) break;
 				}
 				throw new NodeApiError(
 					this.getNode(),
@@ -164,20 +172,22 @@ export function paginateList(config: ListConfig) {
 				);
 			}
 			const page = extractResults(config, body);
+			const next = nextCursor(config, body);
+			// a paused read: `partial: true` with the time to wait
+			const wait = isObject(body) && body.partial === true ? pauseSeconds(body) : undefined;
+
+			// paused with no cursor: this page is incomplete, so read it again after the wait
+			if (wait !== undefined && next === undefined && (await pause(wait))) continue;
 			results.push(...page);
 
-			cursor = nextCursor(config, body);
 			// stop on an empty page or a cursor already used, so a bad cursor can't loop
-			if (!page.length || cursor === undefined || seen.has(cursor)) break;
+			if (!page.length || next === undefined || seen.has(next)) break;
 			if (results.length >= limit) break;
-			seen.add(cursor);
+			seen.add(next);
+			cursor = next;
 
-			// a paused read returns the results so far and a cursor to where it stopped
-			const wait = isObject(body) && body.partial === true ? pauseSeconds(body) : undefined;
-			if (wait !== undefined && pauses < MAX_PAUSES) {
-				pauses++;
-				await sleep(wait * 1000);
-			}
+			// paused with a cursor to where it stopped: wait before reading on, or stop
+			if (wait !== undefined && !(await pause(wait))) break;
 		}
 
 		return toItems(results.slice(0, limit));

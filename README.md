@@ -93,7 +93,7 @@ For AI-agent workflows (drafting, validating, and publishing with an LLM in the 
 
 Operations that return a list, such as Get Many, List, Get Activity and the search operations, output one n8n item per result. An empty list outputs no items and no error. Turn on the node's **Always Output Data** setting if the next step must run anyway.
 
-Turn on **Return All** to get every result. On History → Get by Platform, Message → Get Many, Automation → Get Activity and Profile → Get Many the node follows the API's page cursor and sends one request per page. If Facebook or Instagram asks for a pause, the node waits the time it is given, up to a minute, and goes on. With Return All off, **Limit** sets the most results to return.
+Turn on **Return All** to get every result. On History → Get by Platform, Message → Get Many, Automation → Get Activity and Profile → Get Many the node follows the API's page cursor and sends one request per page. If Facebook or Instagram asks for a pause, the node waits the time it is given and goes on. After 3 minutes of waiting in one run, it returns the results read so far. With Return All off, **Limit** sets the most results to return.
 
 - History → Get Many has no page cursor, so Return All asks for the API's maximum of 1,000 posts. Without **Last Days** or a date range, it returns the newest posts of any age.
 - Media → Search Instagram Audio and Brand → Search Keyword take only Limit, up to 100, and make one request.
