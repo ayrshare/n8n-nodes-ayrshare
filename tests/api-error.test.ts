@@ -18,6 +18,7 @@ import {
 // fake values, built at run time so secret scanners don't flag them
 const API_KEY = ['AB12CD34', 'EF56GH78', 'IJ90KL12', 'MN34OP56'].join('-');
 const PROFILE_KEY = ['pk', 'fake', 'value', '1234'].join('-');
+const BEARER = ['fakebearer', 'token', 'value'].join('.');
 
 function context(credentials: IDataObject = { apiKey: API_KEY, profileKey: PROFILE_KEY }) {
 	return {
@@ -208,12 +209,12 @@ describe('credential values in errors', () => {
 				status: 'error',
 				code: 144,
 				message: `Profile Key ${PROFILE_KEY} not found`,
-				details: `Key ${API_KEY} with Bearer abc.def and eyJhbGciOiJI.eyJzdWIiOjF9.c2ln`,
+				details: `Key ${API_KEY} with Bearer ${BEARER} and eyJhbGciOiJI.eyJzdWIiOjF9.c2ln`,
 			},
 			403,
 		);
 		const shown = `${error.message}\n${error.description}`;
-		for (const secret of [API_KEY, PROFILE_KEY, 'abc.def', 'eyJhbGciOiJI'])
+		for (const secret of [API_KEY, PROFILE_KEY, BEARER, 'eyJhbGciOiJI'])
 			expect(shown).not.toContain(secret);
 		expect(shown).toContain('[redacted]');
 		expect(JSON.stringify(error.errorResponse ?? {})).not.toContain(PROFILE_KEY);
@@ -247,13 +248,24 @@ describe('credential values in errors', () => {
 			400,
 		);
 		expect(description).not.toContain('abc123xyzSECRET');
+		expect(description).not.toContain('s3cr3tvalue');
 		expect(description).toContain('"token":"[redacted]"');
+		expect(description).toContain('"clientSecret":"[redacted]"');
 	});
 
 	it('removes a key from a long plain-text body before cutting it', () => {
 		const key = ['ABCDEFGH', 'IJKLMNOP', 'QRSTUVWX', 'YZ012345'].join('-');
 		const { message } = describeApiError(`${'x'.repeat(290)} ${key}`, 500);
 		expect(message).not.toMatch(/ABCDEFGH|IJKLMNOP/);
+	});
+
+	it('removes a key used as an object key in the response kept with the error', () => {
+		const key = ['ABCDEFGH', 'IJKLMNOP', 'QRSTUVWX', 'YZ012345'].join('-');
+		expect(JSON.stringify(redactBody({ [key]: { status: 'error' } }))).not.toContain(key);
+	});
+
+	it('keeps an ordinary mention of a bearer token', () => {
+		expect(redactText('Bearer token missing')).toBe('Bearer token missing');
 	});
 
 	it('removes a key whose groups have 7 characters', () => {

@@ -16,13 +16,14 @@ const SECRET_PATTERNS = [
 	/\b((?:api[-_]?key|profile[-_]?key|access[-_]?token|refresh[-_]?token|token|key)=)[^&\s"']+/gi,
 	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/gi,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
-	/\bBearer\s+[\w.~+/=-]+/gi,
+	/\bBearer\s+[\w.~+/=-]{16,}/gi,
 	/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
 ];
 
-// Keys whose values are never shown, at any depth of an error response.
+// Keys whose values are never shown, at any depth of an error response: these
+// names and names that end in them, such as `clientSecret` or `access_token`.
 const SECRET_KEYS =
-	/^(api[-_]?key|profile[-_]?key|authorization|access[-_]?token|refresh[-_]?token|token|secret|private[-_]?key|password)$/i;
+	/(api[-_]?key|profile[-_]?key|authorization|token|secret|private[-_]?key|password)$/i;
 
 function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -50,7 +51,8 @@ export function redactBody(value: unknown, secrets: string[] = [], depth = 0): u
 	if (!isObject(value)) return value;
 	const copy: IDataObject = {};
 	for (const [key, item] of Object.entries(value)) {
-		copy[key] = SECRET_KEYS.test(key)
+		// a key can hold a secret too, as in a response keyed by Profile Key
+		copy[redactText(key, secrets)] = SECRET_KEYS.test(key)
 			? REDACTED
 			: (redactBody(item, secrets, depth + 1) as IDataObject);
 	}
