@@ -201,8 +201,11 @@ export function paginateList(config: ListConfig) {
 			const found = extractResults(config, body);
 			// an error sent with HTTP 2xx: nothing found, or a real error to throw. With
 			// `status: "partial"` some networks worked, even if they had no results.
+			// A body that is itself an error throws even when a list function, such as
+			// Webhook List's one-object form, would keep it as a result.
 			const partial = isObject(body) && body.status === 'partial';
-			if (!found.length && (holdsApiError(body) || (failures.length && !partial))) {
+			const failed = isObject(body) && body.status === 'error';
+			if (failed || (!found.length && (holdsApiError(body) || (failures.length && !partial)))) {
 				if (isObject(body) && config.noResults?.(body)) break;
 				throw new NodeApiError(this.getNode(), body as JsonObject, {
 					httpCode: String(response.statusCode),

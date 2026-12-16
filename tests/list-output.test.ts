@@ -764,6 +764,14 @@ describe('list operations', () => {
 		expect(items).toEqual([failed]);
 	});
 
+	it('throws a Webhook List error sent with HTTP 200, not output it as a webhook', async () => {
+		await expect(
+			runList(pagination('webhook', 'list'), [
+				{ status: 'error', code: 101, message: 'Missing or incorrect parameters' },
+			]),
+		).rejects.toMatchObject({ httpCode: '200' });
+	});
+
 	it('throws a Brand Search Pages error sent with HTTP 200', async () => {
 		await expect(
 			runList(pagination('brand', 'searchPages'), [
