@@ -23,7 +23,7 @@ export const validateDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'POST',
-						url: '/post/checkPostWeight',
+						url: '/validate/postLength',
 					},
 				},
 			},

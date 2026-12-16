@@ -4,9 +4,10 @@ const showOnlyForMessage = {
 	resource: ['message'],
 };
 
-const MESSAGE_PLATFORM_OPTIONS = [
+export const MESSAGE_PLATFORM_OPTIONS = [
 	{ name: 'Facebook', value: 'facebook' },
 	{ name: 'Instagram', value: 'instagram' },
+	{ name: 'WhatsApp', value: 'whatsapp' },
 	{ name: 'X (Twitter)', value: 'twitter' },
 ];
 
@@ -72,7 +73,7 @@ export const messageDescription: INodeProperties[] = [
 				name: 'Update Status',
 				value: 'updateStatus',
 				action: 'Update a conversation status',
-				description: 'Update the read status of a direct-message conversation',
+				description: 'Mark a direct-message conversation as active or archived',
 				routing: {
 					request: {
 						method: 'PUT',
@@ -90,7 +91,8 @@ export const messageDescription: INodeProperties[] = [
 		required: true,
 		default: 'facebook',
 		options: MESSAGE_PLATFORM_OPTIONS,
-		description: 'The social network to use. Direct messages are supported on Facebook, Instagram, and X/Twitter.',
+		description:
+			'The social network to use. Direct messages are supported on Facebook, Instagram, WhatsApp, and X/Twitter. WhatsApp needs the Messaging add-on.',
 		displayOptions: {
 			show: {
 				resource: ['message'],
@@ -104,7 +106,8 @@ export const messageDescription: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'The platform ID of the message recipient',
+		description:
+			"The platform ID of the message recipient. For WhatsApp, the recipient's phone number in international format, digits only, without the leading +.",
 		displayOptions: {
 			show: {
 				resource: ['message'],
@@ -147,7 +150,8 @@ export const messageDescription: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'The ID of the conversation to update',
+		description:
+			"The ID of the conversation to update. For WhatsApp, the correspondent's phone number, digits only.",
 		displayOptions: {
 			show: {
 				resource: ['message'],
@@ -160,10 +164,10 @@ export const messageDescription: INodeProperties[] = [
 		name: 'status',
 		type: 'options',
 		required: true,
-		default: 'read',
+		default: 'archived',
 		options: [
-			{ name: 'Read', value: 'read' },
-			{ name: 'Unread', value: 'unread' },
+			{ name: 'Active', value: 'active' },
+			{ name: 'Archived', value: 'archived' },
 		],
 		description: 'The new status of the conversation',
 		displayOptions: {

@@ -2,12 +2,12 @@
 
 ## 0.1.0
 
-Initial release: 80 operations across 17 resources.
+Initial release: 82 operations across 17 resources.
 
 ### Resources
 
 - **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update
-- **History**: Get, Get by Platform, Get Many (date/status/limit filters)
+- **History**: Get, Get by Platform, Get by Social ID, Get Many (date/status/limit filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
 - **Media**: Get Many, Get Metadata, Get Upload URL, Resize, Upload, Verify URL
@@ -19,16 +19,16 @@ Initial release: 80 operations across 17 resources.
 - **Generation**: Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate
 - **Hashtag**: Auto Add, Check Banned, Recommend, Search
 - **Link**: Create, Get Analytics, Update
-- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status
+- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X)
 - **Review**: Delete Reply, Get, Get Many, Reply
 - **Validation**: Check Post Length, Moderate Content, Validate Post
-- **Webhook**: Get History, List, Register, Unregister
+- **Webhook**: Get History, List, Register, Rotate Signing Secret, Unregister
 
 ### Credential
 
 - Ayrshare API key (Bearer authentication) with built-in credential test
 - Optional Profile Key for acting on behalf of a User Profile (Business plan)
 - Optional X/Twitter OAuth 2.0 Client ID and Client Secret (BYO keys, sent as `X-Twitter-OAuth2-Client-Id` / `X-Twitter-OAuth2-Client-Secret`)
-- Deprecated X/Twitter API Key and API Secret (OAuth 1.0a, sent as `X-Twitter-OAuth1-Api-Key` / `X-Twitter-OAuth1-Api-Secret`), working until X turns OAuth 1.0a off on January 31, 2027
+- Deprecated X/Twitter API Key and API Secret (OAuth 1.0a, sent as `X-Twitter-OAuth1-Api-Key` / `X-Twitter-OAuth1-Api-Secret`), working until X turns OAuth 1.0a off on March 31, 2027
 - Empty optional fields are never sent as headers
 - Usable from n8n's HTTP Request node for endpoints not covered by an operation

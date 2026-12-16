@@ -4,15 +4,18 @@ const showOnlyForWebhook = {
 	resource: ['webhook'],
 };
 
-const WEBHOOK_ACTION_OPTIONS = [
+export const WEBHOOK_ACTION_OPTIONS = [
+	{ name: 'Ads', value: 'ads' },
 	{ name: 'Automations', value: 'automations' },
 	{ name: 'Batch', value: 'batch' },
 	{ name: 'Comments', value: 'comments' },
+	{ name: 'Demo', value: 'demo' },
 	{ name: 'Feed', value: 'feed' },
 	{ name: 'Mentions', value: 'mentions' },
 	{ name: 'Messages', value: 'messages' },
 	{ name: 'Scheduled', value: 'scheduled' },
 	{ name: 'Social', value: 'social' },
+	{ name: 'Suspended', value: 'suspended' },
 ];
 
 export const webhookDescription: INodeProperties[] = [
@@ -58,6 +61,19 @@ export const webhookDescription: INodeProperties[] = [
 					request: {
 						method: 'POST',
 						url: '/hook/webhook',
+					},
+				},
+			},
+			{
+				name: 'Rotate Signing Secret',
+				value: 'rotateSecret',
+				action: 'Rotate the webhook signing secret',
+				description:
+					'Replace the secret that signs every webhook of the profile. Deliveries are signed with both the old and the new secret for 24 hours.',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/hook/webhook/secret',
 					},
 				},
 			},
@@ -118,6 +134,28 @@ export const webhookDescription: INodeProperties[] = [
 		},
 	},
 	{
+		displayName: 'New Secret',
+		name: 'secret',
+		type: 'string',
+		typeOptions: { password: true },
+		required: true,
+		default: '',
+		description:
+			'The new signing secret. Use a long random value. It is never returned. For 24 hours, deliveries carry signatures from both secrets in the X-Authorization-Content-SHA256-V2 header, so verify that header before you rotate.',
+		displayOptions: {
+			show: {
+				resource: ['webhook'],
+				operation: ['rotateSecret'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'body',
+				property: 'secret',
+			},
+		},
+	},
+	{
 		displayName: 'Additional Fields',
 		name: 'additionalFields',
 		type: 'collection',
@@ -136,7 +174,8 @@ export const webhookDescription: INodeProperties[] = [
 				type: 'string',
 				typeOptions: { password: true },
 				default: '',
-				description: 'Secret used to sign webhook deliveries (HMAC)',
+				description:
+					'Secret used to sign webhook deliveries (HMAC). Replaces the signing secret of every webhook on the profile at once. To change it without rejected deliveries, use Rotate Signing Secret instead.',
 				routing: {
 					send: {
 						type: 'body',

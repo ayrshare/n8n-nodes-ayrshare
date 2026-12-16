@@ -1,5 +1,13 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
+// Vite serves these files as text, so the docs checks need no file-system import.
+import readmeText from '../README.md?raw';
+import changelogText from '../CHANGELOG.md?raw';
+import packageJson from '../package.json';
+import { WEBHOOK_ACTION_OPTIONS } from '../nodes/Ayrshare/resources/webhook';
+import { MESSAGE_PLATFORM_OPTIONS } from '../nodes/Ayrshare/resources/message';
+import { SOCIAL_ID_PLATFORM_OPTIONS } from '../nodes/Ayrshare/resources/history';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
 import {
 	SESSION_ID_PATTERN,
@@ -139,6 +147,24 @@ describe('history resource', () => {
 		expect(routingOf('history', 'getAll')).toMatchObject({ method: 'GET', url: '/history' });
 		expect(routingOf('history', 'get').url).toContain('/history/{{$parameter.postId}}');
 		expect(routingOf('history', 'getByPlatform').url).toContain('/history/{{$parameter.platform}}');
+		expect(routingOf('history', 'getBySocialId')).toMatchObject({
+			method: 'GET',
+			url: '=/history/{{$parameter.socialId}}',
+			qs: { searchPlatformId: true },
+		});
+	});
+	it('Get by Social ID requires the ID and sends the platform as the "platform" query parameter', () => {
+		const fields = fieldsFor('history', 'getBySocialId');
+		expect(fields.map((f) => f.name).sort()).toEqual(['socialId', 'socialIdPlatform']);
+		for (const f of fields) expect(f.required).toBe(true);
+		const platform = fields.find((f) => f.name === 'socialIdPlatform')!;
+		expect(platform.routing?.send).toMatchObject({ type: 'query', property: 'platform' });
+	});
+	it('Get by Social ID offers only the platforms the API can look up', () => {
+		expect(SOCIAL_ID_PLATFORM_OPTIONS.map((o) => o.value).sort()).toEqual(
+			['facebook', 'instagram', 'linkedin', 'threads', 'tiktok', 'twitter', 'youtube'],
+		);
+		expectAlphabetized(SOCIAL_ID_PLATFORM_OPTIONS);
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('history')));
 });
@@ -218,10 +244,10 @@ describe('credential X BYO support', () => {
 		expect(names.indexOf('xClientId')).toBeLessThan(names.indexOf('xApiKey'));
 		expect(names.indexOf('xClientSecret')).toBeLessThan(names.indexOf('xApiKey'));
 	});
-	it('marks the OAuth 1.0a API Key pair deprecated until X turns it off on January 31, 2027', () => {
+	it('marks the OAuth 1.0a API Key pair deprecated until X turns it off on March 31, 2027', () => {
 		for (const name of ['xApiKey', 'xApiSecret']) {
 			expect(field(name).displayName).toContain('Deprecated');
-			expect(field(name).description).toContain('January 31, 2027');
+			expect(field(name).description).toContain('March 31, 2027');
 		}
 	});
 	it('warns in the field help that half a pair fails every request', () => {
@@ -347,7 +373,7 @@ describe('post resource extensions', () => {
 describe('validate resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('validate'));
 	it('routes correctly', () => {
-		expect(routingOf('validate', 'checkLength')).toMatchObject({ method: 'POST', url: '/post/checkPostWeight' });
+		expect(routingOf('validate', 'checkLength')).toMatchObject({ method: 'POST', url: '/validate/postLength' });
 		expect(routingOf('validate', 'moderate')).toMatchObject({ method: 'POST', url: '/validate/moderation' });
 		expect(routingOf('validate', 'validatePost')).toMatchObject({ method: 'POST', url: '/validate/post' });
 	});
@@ -381,6 +407,19 @@ describe('webhook resource', () => {
 		expect(routingOf('webhook', 'list')).toMatchObject({ method: 'GET', url: '/hook/webhook' });
 		expect(routingOf('webhook', 'register')).toMatchObject({ method: 'POST', url: '/hook/webhook' });
 		expect(routingOf('webhook', 'unregister')).toMatchObject({ method: 'DELETE', url: '/hook/webhook' });
+		expect(routingOf('webhook', 'rotateSecret')).toMatchObject({ method: 'POST', url: '/hook/webhook/secret' });
+	});
+	it('offers every documented webhook action, alphabetized', () => {
+		expect(WEBHOOK_ACTION_OPTIONS.map((o) => o.value).sort()).toEqual(
+			['ads', 'automations', 'batch', 'comments', 'demo', 'feed', 'mentions', 'messages', 'scheduled', 'social', 'suspended'],
+		);
+		expectAlphabetized(WEBHOOK_ACTION_OPTIONS);
+	});
+	it('Rotate Signing Secret sends only a required, masked "secret" in the body', () => {
+		expect(bodyPropsFor('rotateSecret', 'webhook')).toEqual(['secret']);
+		const secret = fieldsFor('webhook', 'rotateSecret').find((f) => f.name === 'secret')!;
+		expect(secret.required).toBe(true);
+		expect(secret.typeOptions?.password).toBe(true);
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('webhook')));
 });
@@ -424,6 +463,16 @@ describe('message resource', () => {
 		expect(routingOf('message', 'updateStatus').url).toContain('/messages/{{$parameter.platform}}/{{$parameter.conversationId}}');
 		expect(routingOf('message', 'getAutoResponse')).toMatchObject({ method: 'GET', url: '/messages/autoresponse' });
 		expect(routingOf('message', 'setAutoResponse')).toMatchObject({ method: 'POST', url: '/messages/autoresponse' });
+	});
+	it('offers WhatsApp alongside Facebook, Instagram and X, alphabetized', () => {
+		expect(MESSAGE_PLATFORM_OPTIONS.map((o) => o.value)).toEqual(['facebook', 'instagram', 'whatsapp', 'twitter']);
+		expectAlphabetized(MESSAGE_PLATFORM_OPTIONS);
+	});
+	it('Update Status sends only the values the API accepts (active or archived)', () => {
+		const status = fieldsFor('message', 'updateStatus').find((f) => f.name === 'status')!;
+		expect((status.options as INodePropertyOptions[]).map((o) => o.value)).toEqual(['active', 'archived']);
+		expect(status.default).toBe('archived');
+		expect(status.routing?.send).toMatchObject({ type: 'body', property: 'status' });
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('message')));
 });
@@ -724,10 +773,32 @@ describe('profile generate JWT URL (deprecated)', () => {
 });
 
 describe('operation count', () => {
-	it('matches the 80 operations across 17 resources listed in the README and CHANGELOG', () => {
+	it('matches the 82 operations across 17 resources listed in the README and CHANGELOG', () => {
 		const ops = props.filter((p) => p.name === 'operation');
 		expect(ops).toHaveLength(17);
-		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(80);
+		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(82);
+		for (const text of [readmeText, changelogText]) {
+			expect(text).toContain('82 operations across 17 resources');
+			expect(text).not.toMatch(/\b80 operations/);
+		}
+	});
+});
+
+describe('docs and dates', () => {
+	it('gives March 31, 2027 as the X OAuth 1.0a sunset everywhere, never the old date', () => {
+		const credentialHelp = new AyrshareApi().properties.map((p) => p.description ?? '').join('\n');
+		for (const text of [readmeText, changelogText, credentialHelp]) {
+			expect(text).toContain('March 31, 2027');
+			expect(text).not.toContain('January 31, 2027');
+		}
+	});
+	it('links the X keys guide directly, not through the old redirect', () => {
+		const readme = readmeText;
+		expect(readme).not.toContain('docs.ayrshare.com/x-api-setup');
+		expect(readme).toContain('https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys');
+	});
+	it('uses the n8n guide as the package homepage', () => {
+		expect(packageJson.homepage).toBe('https://www.ayrshare.com/docs/packages-guides/n8n');
 	});
 });
 
