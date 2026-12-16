@@ -72,6 +72,15 @@ describe('throwOnApiError', () => {
 		expect(await throwOnApiError.call(context(), items, response)).toBe(items);
 	});
 
+	it('splits a successful array body into one item per element, as n8n does by default', async () => {
+		const body = [{ id: 'a' }, { id: 'b' }];
+		const response = { body, statusCode: 200, headers: {} } as IN8nHttpFullResponse;
+		expect(await throwOnApiError.call(context(), [{ json: body as never }], response)).toEqual([
+			{ json: { id: 'a' } },
+			{ json: { id: 'b' } },
+		]);
+	});
+
 	it('shows the details and the error code, not only the general message', async () => {
 		const error = await thrown(
 			{
@@ -230,6 +239,38 @@ describe('credential values in errors', () => {
 			profileKey: '[redacted]',
 			nested: [{ apiKey: '[redacted]', Authorization: '[redacted]', ok: 1 }],
 		});
+	});
+
+	it('removes secret fields from the error text too', () => {
+		const { description } = describeApiError(
+			{ message: 'x', details: { token: 'abc123xyzSECRET', clientSecret: 's3cr3tvalue' } },
+			400,
+		);
+		expect(description).not.toContain('abc123xyzSECRET');
+		expect(description).toContain('"token":"[redacted]"');
+	});
+
+	it('removes a key from a long plain-text body before cutting it', () => {
+		const key = ['ABCDEFGH', 'IJKLMNOP', 'QRSTUVWX', 'YZ012345'].join('-');
+		const { message } = describeApiError(`${'x'.repeat(290)} ${key}`, 500);
+		expect(message).not.toMatch(/ABCDEFGH|IJKLMNOP/);
+	});
+
+	it('removes a key whose groups have 7 characters', () => {
+		const key = ['ABCDEFG', 'HIJKLMN', 'OPQRSTU', 'VWXYZ01'].join('-');
+		expect(redactText(`profile ${key} not found`)).toBe('profile [redacted] not found');
+	});
+
+	it('keeps settings that are not secret, such as the allowed domains, in error text', async () => {
+		const response = {
+			body: { status: 'error', code: 163, message: 'See https://www.ayrshare.com/docs/apis/post' },
+			statusCode: 400,
+			headers: {},
+		} as IN8nHttpFullResponse;
+		const error = await throwOnApiError
+			.call(context({ apiKey: API_KEY, allowedDomains: 'ayrshare.com' }), [], response)
+			.catch((e: { message: string }) => e);
+		expect((error as { message: string }).message).toContain('https://www.ayrshare.com/docs');
 	});
 
 	it('removes a PEM private key and leaves ordinary IDs alone', () => {

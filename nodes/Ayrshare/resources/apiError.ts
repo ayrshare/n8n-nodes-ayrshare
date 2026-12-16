@@ -10,11 +10,11 @@ import {
 const REDACTED = '[redacted]';
 
 // Values that look like credentials. Ayrshare API and Profile Keys are four
-// groups of 8 letters or digits; the others are JWTs, bearer tokens and PEM keys.
+// groups of 7 or 8 letters or digits; the others are JWTs, bearer tokens and PEM keys.
 const SECRET_PATTERNS = [
 	/(API Key received in header:\s*)\S+/gi,
 	/\b((?:api[-_]?key|profile[-_]?key|access[-_]?token|refresh[-_]?token|token|key)=)[^&\s"']+/gi,
-	/\b[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}\b/gi,
+	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/gi,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]+/gi,
 	/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
@@ -114,11 +114,14 @@ export function describeApiError(
 	statusCode: number,
 	secrets: string[] = [],
 ): { message: string; description: string } {
-	const own = isObject(body) ? body : undefined;
-	const nested = collectErrors(body);
+	// remove secrets first, so secret-named fields never reach the text and a
+	// plain-text body is cut only after its secrets are gone
+	const clean = redactBody(body, secrets);
+	const own = isObject(clean) ? clean : undefined;
+	const nested = collectErrors(clean);
 	let message = text(own?.message) ?? (nested.length === 1 ? nested[0] : undefined);
-	if (message === undefined && typeof body === 'string' && body.trim() && !/^\s*</.test(body)) {
-		message = body.trim().slice(0, 300);
+	if (message === undefined && typeof clean === 'string' && clean.trim() && !/^\s*</.test(clean)) {
+		message = clean.trim().slice(0, 300);
 	}
 	message ??= `The Ayrshare API returned HTTP ${statusCode}`;
 
@@ -135,11 +138,15 @@ export function describeApiError(
 	};
 }
 
+// The credential fields whose values are secret. Settings such as the allowed
+// domains are left out, so they are not blanked out of links in error text.
+const SECRET_CREDENTIAL_FIELDS = ['apiKey', 'profileKey', 'xClientSecret', 'xApiKey', 'xApiSecret'];
+
 /** The credential values to keep out of error text. */
 async function credentialSecrets(context: IExecuteSingleFunctions): Promise<string[]> {
 	try {
 		const credentials = await context.getCredentials('ayrshareApi');
-		return Object.values(credentials)
+		return SECRET_CREDENTIAL_FIELDS.map((field) => credentials[field])
 			.filter((value): value is string => typeof value === 'string')
 			.map((value) => value.trim())
 			.filter((value) => value.length >= 6);
@@ -168,6 +175,10 @@ export async function apiError(
  * Runs first on every operation's response. The node asks n8n not to throw on
  * an HTTP error status, so the response body reaches this function, which
  * throws an error that shows the API's message, details and error code.
+ *
+ * n8n splits a JSON array body into one item per element only for an operation
+ * with no postReceive. Every operation now has this one, so it does the same
+ * split, and a successful response keeps the shape it had without the check.
  */
 export async function throwOnApiError(
 	this: IExecuteSingleFunctions,
@@ -175,5 +186,9 @@ export async function throwOnApiError(
 	response: IN8nHttpFullResponse,
 ): Promise<INodeExecutionData[]> {
 	if (response.statusCode >= 400) throw await apiError(this, response.body, response.statusCode);
+	const body: unknown = response.body;
+	if (Array.isArray(body) && items.length === 1 && (items[0].json as unknown) === body) {
+		return (body as IDataObject[]).map((json) => ({ json }));
+	}
 	return items;
 }
