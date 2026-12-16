@@ -50,7 +50,11 @@ type ResultOptions = DeclarativeRestApiSettings.ResultOptions;
 
 const CREDENTIAL_TYPE = 'ayrshareApi';
 
-/** The longest single wait, and the most waiting in one run, when the API asks for a pause. */
+/**
+ * The longest single wait, and the most waiting in one run, when the API asks for
+ * a pause. A longer pause than either allows is not waited at all: the node stops
+ * rather than ask again before the time the API gave.
+ */
 const MAX_PAUSE_SECONDS = 60;
 const MAX_TOTAL_PAUSE_SECONDS = 180;
 
@@ -91,17 +95,15 @@ export function extractResults(config: ListConfig, body: unknown): unknown[] {
 }
 
 /**
- * Seconds the API asks the caller to wait (`retryAfterSeconds`), from 1 second up
- * to a cap, so a zero can't repeat a request without end. Facebook and Instagram
+ * Seconds the API asks the caller to wait (`retryAfterSeconds`), at least 1 second,
+ * so a zero can't repeat a request without end. Facebook and Instagram
  * history reads send it with `partial: true`, or with error code 444 when the
  * pause comes before any post is read.
  */
 function pauseSeconds(body: unknown): number | undefined {
 	if (!isObject(body) || typeof body.retryAfterSeconds !== 'number') return undefined;
 	const seconds = body.retryAfterSeconds;
-	return Number.isFinite(seconds) && seconds >= 0
-		? Math.min(Math.max(seconds, 1), MAX_PAUSE_SECONDS)
-		: undefined;
+	return Number.isFinite(seconds) && seconds >= 0 ? Math.max(seconds, 1) : undefined;
 }
 
 /** True for an Ayrshare error object, or a body that holds one at its top level. */
@@ -156,7 +158,7 @@ export function paginateList(config: ListConfig) {
 		let pending: unknown[] = [];
 		// waits as the API asked, if the run's waiting time allows; false when it doesn't
 		const pause = async (seconds: number): Promise<boolean> => {
-			if (waited + seconds > MAX_TOTAL_PAUSE_SECONDS) return false;
+			if (seconds > MAX_PAUSE_SECONDS || waited + seconds > MAX_TOTAL_PAUSE_SECONDS) return false;
 			waited += seconds;
 			await sleep(seconds * 1000);
 			return true;

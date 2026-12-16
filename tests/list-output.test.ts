@@ -399,7 +399,7 @@ describe('paginateList', () => {
 	});
 
 	it('waits and sends the same request again when asked to pause before any result', async () => {
-		const paused = new HttpError(429, { code: 444, retryAfterSeconds: 600 });
+		const paused = new HttpError(429, { code: 444, retryAfterSeconds: 30 });
 		const { items, requests } = await runList(
 			cursorConfig,
 			[{ messages: [{ id: 1 }], meta: { next: 'c1' } }, paused, { messages: [{ id: 2 }] }],
@@ -407,8 +407,19 @@ describe('paginateList', () => {
 		);
 		expect(items.map((i) => i.id)).toEqual([1, 2]);
 		expect(requests.map((r) => (r.qs as IDataObject).next)).toEqual([undefined, 'c1', 'c1']);
-		// a long pause is capped at a minute
-		expect(sleep).toHaveBeenCalledExactlyOnceWith(60000);
+		expect(sleep).toHaveBeenCalledExactlyOnceWith(30000);
+	});
+
+	it('never asks again sooner than the API said: a pause over a minute stops the read', async () => {
+		const paused = new HttpError(429, { code: 444, retryAfterSeconds: 600 });
+		const { items, requests } = await runList(
+			cursorConfig,
+			[{ messages: [{ id: 1 }], meta: { next: 'c1' } }, paused],
+			{ returnAll: true },
+		);
+		expect(items.map((i) => i.id)).toEqual([1]);
+		expect(requests).toHaveLength(2);
+		expect(sleep).not.toHaveBeenCalled();
 	});
 
 	it('throws a pause error once the waiting time is used up and nothing was read', async () => {
