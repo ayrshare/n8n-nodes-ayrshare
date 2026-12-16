@@ -242,6 +242,27 @@ describe('credential values in errors', () => {
 		});
 	});
 
+	it('removes fields named after the credential secrets or ending in a secret name', () => {
+		const body = redactBody({
+			clientSecret: 'a',
+			client_secret: 'b',
+			xClientSecret: 'c',
+			xApiKey: 'd',
+			xApiSecret: 'e',
+			oauthToken: 'f',
+			field: 'post',
+		});
+		expect(body).toEqual({
+			clientSecret: '[redacted]',
+			client_secret: '[redacted]',
+			xClientSecret: '[redacted]',
+			xApiKey: '[redacted]',
+			xApiSecret: '[redacted]',
+			oauthToken: '[redacted]',
+			field: 'post',
+		});
+	});
+
 	it('removes secret fields from the error text too', () => {
 		const { description } = describeApiError(
 			{ message: 'x', details: { token: 'abc123xyzSECRET', clientSecret: 's3cr3tvalue' } },
