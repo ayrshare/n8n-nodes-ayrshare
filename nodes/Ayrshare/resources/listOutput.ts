@@ -92,6 +92,9 @@ function nextCursor(config: ListConfig, body: unknown): string | undefined {
  * told apart from an object once a list has one element. It reads error
  * responses too, so an endpoint that answers "nothing found" with an HTTP
  * error (see `noResults`) gives no items. Any other error response is thrown.
+ *
+ * The operation's preSend hooks, such as the path checks, have already run on
+ * `requestData` before n8n calls this function, so they still apply here.
  */
 export function paginateList(config: ListConfig) {
 	return async function (
