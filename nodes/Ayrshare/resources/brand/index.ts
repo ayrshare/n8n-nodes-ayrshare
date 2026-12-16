@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 const showOnlyForBrand = {
 	resource: ['brand'],
@@ -46,7 +47,10 @@ export const brandDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/brand/search/{{$parameter.platform}}',
+						url: `=/brand/search/${pathParameter('platform')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

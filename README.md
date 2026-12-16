@@ -18,30 +18,33 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-80 operations across 17 resources:
+95 operations across 18 resources:
 
 | Resource | Operations |
 |---|---|
-| **Post** | Copy, Create (publish or schedule, with media), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update (scheduled posts) |
-| **History** | Get, Get by Platform, Get Many (with date/status/limit filters) |
+| **Post** | Copy, Create (publish or schedule, with media and per-network options), Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update (scheduled posts) |
+| **History** | Get, Get by Platform, Get by Social ID (Business plan), Get Many (with date/status/limit filters) |
 | **Analytics** | Get Instagram Online Followers, Get Post Analytics (Ayrshare or native post ID), Get Social Analytics, Get YouTube Playlists |
 | **Comment** | Create, Delete, Get Many, Reply |
-| **Media** | Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Upload (Base64), Verify URL |
+| **Media** | Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize (Max Pack), Search Instagram Audio, Upload (Base64), Verify URL |
 | **Profile** | Create, Create Link Session, Delete, Generate JWT URL (Deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update (Business plan) |
-| **User** | Get, Get Lookups, Get Pinterest Boards |
+| **User** | Get, Get Details for All Profiles (Business plan), Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile |
 | **Auto-Schedule** | Delete, Get Pending, List, Set |
 | **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
 | **Brand** | Get by User, Search Keyword (X), Search Pages (Facebook/LinkedIn) |
 | **Generation** | Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate (Max Pack) |
 | **Hashtag** | Auto Add (Max Pack), Check Banned, Recommend, Search |
 | **Link** | Create (with UTM parameters), Get Analytics, Update |
-| **Message** | Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook/Instagram/X DMs) |
+| **Message** | Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp and X DMs) |
+| **RSS Feed** | Add, Delete, Get Many, Update (RSS, Substack and YouTube feeds) |
 | **Review** | Delete Reply, Get, Get Many, Reply (Facebook Pages / Google Business Profile) |
-| **Validation** | Check Post Length, Moderate Content, Validate Post |
-| **Webhook** | Get History, List, Register, Unregister |
+| **Validation** | Check Post Length, Check Subreddit, Moderate Content, Validate Post |
+| **Webhook** | Get History, List, Register, Rotate Signing Secret, Unregister |
 
 Anything not covered by an operation can be called with the same stored credential via
-n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*).
+n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*). By default the
+credential's **Allowed HTTP Request Domains** is set to `api.ayrshare.com`, so the HTTP Request
+node can't send your API key to another host. Change it in the credential only if you need to.
 
 ## Credentials
 
@@ -54,18 +57,18 @@ You need an Ayrshare account and API key.
 
 **Acting on behalf of a client (Business plan):** set the optional **Profile Key** field in the credential to a User Profile's Profile-Key. All operations then target that profile. Leave it empty to act on the primary profile.
 
-**Posting to X/Twitter:** X operations need your own X Developer App. Create it and copy its keys with the [X API setup guide](https://docs.ayrshare.com/x-api-setup), then fill in one pair of fields in the credential:
+**Posting to X/Twitter:** X operations need your own X Developer App. Create it and copy its keys with the [X API setup guide](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys), then fill in one pair of fields in the credential:
 
 | Credential fields | Header sent | Use |
 |---|---|---|
 | **X/Twitter Client ID**, **X/Twitter Client Secret** | `X-Twitter-OAuth2-Client-Id`, `X-Twitter-OAuth2-Client-Secret` | Your app's OAuth 2.0 Client ID and Client Secret. Use this pair. Apps created on or after December 1, 2026 can only use this one. |
-| **X/Twitter API Key (Deprecated)**, **X/Twitter API Secret (Deprecated)** | `X-Twitter-OAuth1-Api-Key`, `X-Twitter-OAuth1-Api-Secret` | The older OAuth 1.0a API Key (Consumer Key) and API Secret. For posting, works until January 31, 2027, when X turns OAuth 1.0a off, and only for apps created before December 1, 2026. Keyword search still needs it. |
+| **X/Twitter API Key (Deprecated)**, **X/Twitter API Secret (Deprecated)** | `X-Twitter-OAuth1-Api-Key`, `X-Twitter-OAuth1-Api-Secret` | The older OAuth 1.0a API Key (Consumer Key) and API Secret. For posting, works until March 31, 2027, when X turns OAuth 1.0a off, and only for apps created before December 1, 2026. Keyword search still needs it. |
 
 Empty fields are never sent. Fill both fields of a pair or neither: with only one set, every request fails with error 419, not only X requests. Leave all four empty if you don't use X.
 
 If both pairs are set, both are sent. X accounts linked with the Client ID and Secret use them, but X accounts still on the API Key pair keep using it and do not move to OAuth 2.0.
 
-**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. Don't rotate the Client Secret after you switch: every X account would have to link X again. If you need a new Client Secret, create it before you switch. See [Move an Existing X App to OAuth 2.0](https://docs.ayrshare.com/x-api-setup#move-an-existing-x-app-to-oauth-20).
+**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. Don't rotate the Client Secret after you switch: every X account would have to link X again. If you need a new Client Secret, create it before you switch. See [Move an Existing X App to OAuth 2.0](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys#move-an-existing-x-app-to-oauth-20).
 
 **Keyword search:** **Brand → Search Keyword** still needs the API Key pair. After you move to OAuth 2.0, put that pair in a second Ayrshare credential and use it only on that node, so your other requests send just the OAuth 2.0 pair.
 
@@ -85,6 +88,16 @@ Requires n8n version 1.0 or later. Built and tested against the current n8n API 
 The typical flow: a trigger (Schedule, Webhook, RSS, Google Sheets, etc.) produces content, and the Ayrshare node publishes it. For example, to post the same announcement to LinkedIn, Facebook, and Instagram: add the Ayrshare node, select the **Post → Create** operation, enter the post text, and pick the three platforms.
 
 For AI-agent workflows (drafting, validating, and publishing with an LLM in the loop), see the [Ayrshare MCP Server](https://www.ayrshare.com/docs/additional/mcp-action-server), which complements this node via n8n's built-in MCP Client Tool.
+
+### Rate limits
+
+Each User Profile can make 300 API requests every 5 minutes. The node sends one request per input item and never retries on its own, so a workflow that feeds it hundreds of items in one run can go over the limit. Over the limit, the API returns HTTP 429 with code 105, and the node stops with that error. Repeatedly going over the limit can get the User Profile suspended.
+
+For large batches, put a **Loop Over Items** node with a **Wait** node in front of the Ayrshare node. Don't rely on the node's **Retry On Fail** setting for this error: n8n waits at most 5 seconds between tries, which is too short for the limit to reset. See [Ayrshare rate limits](https://www.ayrshare.com/docs/errors/errors-http#429-rate-limit).
+
+### Reading a post right after publishing
+
+A post that publishes immediately takes a moment to appear on the social network, and video can take minutes to process on Instagram, TikTok and YouTube. Until then, comments, analytics and Get by Social ID can come back empty, and an update or delete can reach the post while it is still publishing. Put a **Wait** node between Post → Create and any step that reads or changes the same post. Scheduled posts aren't affected until their scheduled time.
 
 ## Development
 
@@ -130,4 +143,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 80 operations across 17 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until January 31, 2027); usable from the HTTP Request node.
+- **0.1.0**: initial release. 95 operations across 18 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.

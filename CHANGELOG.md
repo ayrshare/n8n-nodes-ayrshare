@@ -2,33 +2,40 @@
 
 ## 0.1.0
 
-Initial release: 80 operations across 17 resources.
+Initial release: 95 operations across 18 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Retry, Update
-- **History**: Get, Get by Platform, Get Many (date/status/limit filters)
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent
+- **History**: Get, Get by Platform, Get by Social ID, Get Many (date/status/limit filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
-- **Media**: Get Many, Get Metadata, Get Upload URL, Resize, Upload, Verify URL
+- **Media**: Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize, Search Instagram Audio, Upload, Verify URL
 - **Profile**: Create, Create Link Session, Delete, Generate JWT URL (deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update
-- **User**: Get, Get Lookups, Get Pinterest Boards
+- **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile
 - **Auto-Schedule**: Delete, Get Pending, List, Set
 - **Automation**: Create, Delete, Get, Get Activity, Get Many, Update
 - **Brand**: Get by User, Search Keyword, Search Pages
 - **Generation**: Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate
 - **Hashtag**: Auto Add, Check Banned, Recommend, Search
 - **Link**: Create, Get Analytics, Update
-- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status
+- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X)
+- **RSS Feed**: Add, Delete, Get Many, Update
 - **Review**: Delete Reply, Get, Get Many, Reply
-- **Validation**: Check Post Length, Moderate Content, Validate Post
-- **Webhook**: Get History, List, Register, Unregister
+- **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post
+- **Webhook**: Get History, List, Register, Rotate Signing Secret, Unregister
 
 ### Credential
 
 - Ayrshare API key (Bearer authentication) with built-in credential test
 - Optional Profile Key for acting on behalf of a User Profile (Business plan)
 - Optional X/Twitter OAuth 2.0 Client ID and Client Secret (BYO keys, sent as `X-Twitter-OAuth2-Client-Id` / `X-Twitter-OAuth2-Client-Secret`)
-- Deprecated X/Twitter API Key and API Secret (OAuth 1.0a, sent as `X-Twitter-OAuth1-Api-Key` / `X-Twitter-OAuth1-Api-Secret`), working until X turns OAuth 1.0a off on January 31, 2027
+- Deprecated X/Twitter API Key and API Secret (OAuth 1.0a, sent as `X-Twitter-OAuth1-Api-Key` / `X-Twitter-OAuth1-Api-Secret`), working until X turns OAuth 1.0a off on March 31, 2027
 - Empty optional fields are never sent as headers
-- Usable from n8n's HTTP Request node for endpoints not covered by an operation
+- Usable from n8n's HTTP Request node for endpoints not covered by an operation. By default the HTTP Request node may send the credential only to `api.ayrshare.com`
+- The API key and Profile Key are trimmed, so a pasted trailing newline does not break requests
+
+### Safety
+
+- IDs placed in a request path are trimmed and URL-encoded. An empty, `.` or `..` ID is rejected before the request is sent, so it can't reach another endpoint
+- Message → Get Many leaves a blank Next Page Cursor out of the request

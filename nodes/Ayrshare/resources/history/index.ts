@@ -1,9 +1,17 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
 
 const showOnlyForHistory = {
 	resource: ['history'],
 };
+
+// The platforms GET /history/:socialId can look a post up on.
+export const SOCIAL_ID_PLATFORM_OPTIONS = PLATFORM_OPTIONS.filter((option) =>
+	['facebook', 'instagram', 'linkedin', 'threads', 'tiktok', 'twitter', 'youtube'].includes(
+		option.value as string,
+	),
+);
 
 export const historyDescription: INodeProperties[] = [
 	{
@@ -23,7 +31,10 @@ export const historyDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/history/{{$parameter.postId}}',
+						url: `=/history/${pathParameter('postId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -35,7 +46,29 @@ export const historyDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/history/{{$parameter.platform}}',
+						url: `=/history/${pathParameter('platform')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
+					},
+				},
+			},
+			{
+				name: 'Get by Social ID',
+				value: 'getBySocialId',
+				action: 'Get history by social post ID',
+				description:
+					'Get a post by the ID the social network gave it, including posts sent outside of Ayrshare (Business plan)',
+				routing: {
+					request: {
+						method: 'GET',
+						url: `=/history/${pathParameter('socialId')}`,
+						qs: {
+							searchPlatformId: true,
+						},
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -80,6 +113,43 @@ export const historyDescription: INodeProperties[] = [
 			show: {
 				resource: ['history'],
 				operation: ['getByPlatform'],
+			},
+		},
+	},
+	{
+		displayName: 'Social Post ID',
+		name: 'socialId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 104923907983682_108329000309742',
+		description:
+			'The ID the social network gave the post, such as one from Post → Create (postIds), History → Get Many, or a post URL. The linked account must own the post.',
+		displayOptions: {
+			show: {
+				resource: ['history'],
+				operation: ['getBySocialId'],
+			},
+		},
+	},
+	{
+		displayName: 'Platform',
+		name: 'socialIdPlatform',
+		type: 'options',
+		required: true,
+		default: 'facebook',
+		options: SOCIAL_ID_PLATFORM_OPTIONS,
+		description: 'The social network the post is on',
+		displayOptions: {
+			show: {
+				resource: ['history'],
+				operation: ['getBySocialId'],
+			},
+		},
+		routing: {
+			send: {
+				type: 'query',
+				property: 'platform',
 			},
 		},
 	},

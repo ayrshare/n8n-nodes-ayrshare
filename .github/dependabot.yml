@@ -17,6 +17,11 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
+    # Wait a week after a release before proposing it, so a compromised or
+    # broken version is usually caught and pulled first. Security updates
+    # don't wait.
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
     commit-message:
@@ -48,6 +53,11 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
+    # Wait a week after a release before proposing it, so a compromised or
+    # broken version is usually caught and pulled first. Security updates
+    # don't wait.
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
     commit-message:

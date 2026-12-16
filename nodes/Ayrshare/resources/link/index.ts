@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 const showOnlyForLink = {
 	resource: ['link'],
@@ -34,7 +35,10 @@ export const linkDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'GET',
-						url: '=/links/{{$parameter.linkId}}',
+						url: `=/links/${pathParameter('linkId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},
@@ -46,7 +50,10 @@ export const linkDescription: INodeProperties[] = [
 				routing: {
 					request: {
 						method: 'PUT',
-						url: '=/links/{{$parameter.linkId}}',
+						url: `=/links/${pathParameter('linkId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
 					},
 				},
 			},

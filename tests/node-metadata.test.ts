@@ -1,6 +1,16 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
+// Vite serves these files as text, so the docs checks need no file-system import.
+import readmeText from '../README.md?raw';
+import changelogText from '../CHANGELOG.md?raw';
+import packageJson from '../package.json';
+import { WEBHOOK_ACTION_OPTIONS } from '../nodes/Ayrshare/resources/webhook';
+import { MESSAGE_PLATFORM_OPTIONS } from '../nodes/Ayrshare/resources/message';
+import { SOCIAL_ID_PLATFORM_OPTIONS } from '../nodes/Ayrshare/resources/history';
 import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
+import { pathParameter, validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
+import { omitBlankNextCursor } from '../nodes/Ayrshare/resources/message/nextCursor';
 import {
 	SESSION_ID_PATTERN,
 	sendOptionalProfileKey,
@@ -13,6 +23,7 @@ import type {
 	INodePropertyCollection,
 	INodePropertyOptions,
 } from 'n8n-workflow';
+import { injectDomainRestrictionFields, isDomainAllowed } from 'n8n-workflow';
 
 const node = new Ayrshare();
 const props = node.description.properties;
@@ -127,8 +138,19 @@ describe('post resource', () => {
 	it('routes create/delete/get/retry correctly', () => {
 		expect(routingOf('post', 'create')).toMatchObject({ method: 'POST', url: '/post' });
 		expect(routingOf('post', 'delete')).toMatchObject({ method: 'DELETE', url: '/post' });
-		expect(routingOf('post', 'get').url).toContain('/post/{{$parameter.postId}}');
+		expect(routingOf('post', 'get').url).toContain('/post/{{encodeURIComponent(String($parameter.postId).trim())}}');
 		expect(routingOf('post', 'retry')).toMatchObject({ method: 'PUT', url: '/post/retry' });
+	});
+
+	it('offers random post text and media on Post Create for testing', () => {
+		const extra = fieldsFor('post', 'create').find((f) => f.name === 'additionalFields')!;
+		const options = extra.options as INodeProperties[];
+		expectAlphabetized(options);
+		for (const name of ['randomPost', 'randomMediaUrl']) {
+			const option = options.find((o) => o.name === name)!;
+			expect(option).toMatchObject({ type: 'boolean', default: false });
+			expect(option.routing?.send).toEqual({ type: 'body', property: name });
+		}
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('post')));
 });
@@ -137,8 +159,26 @@ describe('history resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('history'));
 	it('routes correctly', () => {
 		expect(routingOf('history', 'getAll')).toMatchObject({ method: 'GET', url: '/history' });
-		expect(routingOf('history', 'get').url).toContain('/history/{{$parameter.postId}}');
-		expect(routingOf('history', 'getByPlatform').url).toContain('/history/{{$parameter.platform}}');
+		expect(routingOf('history', 'get').url).toContain('/history/{{encodeURIComponent(String($parameter.postId).trim())}}');
+		expect(routingOf('history', 'getByPlatform').url).toContain('/history/{{encodeURIComponent(String($parameter.platform).trim())}}');
+		expect(routingOf('history', 'getBySocialId')).toMatchObject({
+			method: 'GET',
+			url: '=/history/{{encodeURIComponent(String($parameter.socialId).trim())}}',
+			qs: { searchPlatformId: true },
+		});
+	});
+	it('Get by Social ID requires the ID and sends the platform as the "platform" query parameter', () => {
+		const fields = fieldsFor('history', 'getBySocialId');
+		expect(fields.map((f) => f.name).sort()).toEqual(['socialId', 'socialIdPlatform']);
+		for (const f of fields) expect(f.required).toBe(true);
+		const platform = fields.find((f) => f.name === 'socialIdPlatform')!;
+		expect(platform.routing?.send).toMatchObject({ type: 'query', property: 'platform' });
+	});
+	it('Get by Social ID offers only the platforms the API can look up', () => {
+		expect(SOCIAL_ID_PLATFORM_OPTIONS.map((o) => o.value).sort()).toEqual(
+			['facebook', 'instagram', 'linkedin', 'threads', 'tiktok', 'twitter', 'youtube'],
+		);
+		expectAlphabetized(SOCIAL_ID_PLATFORM_OPTIONS);
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('history')));
 });
@@ -156,10 +196,10 @@ describe('comments resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('comments'));
 	it('routes correctly', () => {
 		expect(routingOf('comments', 'create')).toMatchObject({ method: 'POST', url: '/comments' });
-		expect(routingOf('comments', 'getAll').url).toContain('/comments/{{$parameter.postId}}');
-		expect(routingOf('comments', 'reply').url).toContain('/comments/reply/{{$parameter.commentId}}');
+		expect(routingOf('comments', 'getAll').url).toContain('/comments/{{encodeURIComponent(String($parameter.postId).trim())}}');
+		expect(routingOf('comments', 'reply').url).toContain('/comments/reply/{{encodeURIComponent(String($parameter.commentId).trim())}}');
 		expect(routingOf('comments', 'delete').method).toBe('DELETE');
-		expect(routingOf('comments', 'delete').url).toContain('/comments/{{$parameter.postId}}');
+		expect(routingOf('comments', 'delete').url).toContain('/comments/{{encodeURIComponent(String($parameter.postId).trim())}}');
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('comments')));
 });
@@ -218,10 +258,10 @@ describe('credential X BYO support', () => {
 		expect(names.indexOf('xClientId')).toBeLessThan(names.indexOf('xApiKey'));
 		expect(names.indexOf('xClientSecret')).toBeLessThan(names.indexOf('xApiKey'));
 	});
-	it('marks the OAuth 1.0a API Key pair deprecated until X turns it off on January 31, 2027', () => {
+	it('marks the OAuth 1.0a API Key pair deprecated until X turns it off on March 31, 2027', () => {
 		for (const name of ['xApiKey', 'xApiSecret']) {
 			expect(field(name).displayName).toContain('Deprecated');
-			expect(field(name).description).toContain('January 31, 2027');
+			expect(field(name).description).toContain('March 31, 2027');
 		}
 	});
 	it('warns in the field help that half a pair fails every request', () => {
@@ -347,7 +387,7 @@ describe('post resource extensions', () => {
 describe('validate resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('validate'));
 	it('routes correctly', () => {
-		expect(routingOf('validate', 'checkLength')).toMatchObject({ method: 'POST', url: '/post/checkPostWeight' });
+		expect(routingOf('validate', 'checkLength')).toMatchObject({ method: 'POST', url: '/validate/postLength' });
 		expect(routingOf('validate', 'moderate')).toMatchObject({ method: 'POST', url: '/validate/moderation' });
 		expect(routingOf('validate', 'validatePost')).toMatchObject({ method: 'POST', url: '/validate/post' });
 	});
@@ -381,6 +421,19 @@ describe('webhook resource', () => {
 		expect(routingOf('webhook', 'list')).toMatchObject({ method: 'GET', url: '/hook/webhook' });
 		expect(routingOf('webhook', 'register')).toMatchObject({ method: 'POST', url: '/hook/webhook' });
 		expect(routingOf('webhook', 'unregister')).toMatchObject({ method: 'DELETE', url: '/hook/webhook' });
+		expect(routingOf('webhook', 'rotateSecret')).toMatchObject({ method: 'POST', url: '/hook/webhook/secret' });
+	});
+	it('offers every documented webhook action, alphabetized', () => {
+		expect(WEBHOOK_ACTION_OPTIONS.map((o) => o.value).sort()).toEqual(
+			['ads', 'automations', 'batch', 'comments', 'demo', 'feed', 'mentions', 'messages', 'scheduled', 'social', 'suspended'],
+		);
+		expectAlphabetized(WEBHOOK_ACTION_OPTIONS);
+	});
+	it('Rotate Signing Secret sends only a required, masked "secret" in the body', () => {
+		expect(bodyPropsFor('rotateSecret', 'webhook')).toEqual(['secret']);
+		const secret = fieldsFor('webhook', 'rotateSecret').find((f) => f.name === 'secret')!;
+		expect(secret.required).toBe(true);
+		expect(secret.typeOptions?.password).toBe(true);
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('webhook')));
 });
@@ -389,9 +442,9 @@ describe('link resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('link'));
 	it('routes correctly', () => {
 		expect(routingOf('link', 'create')).toMatchObject({ method: 'POST', url: '/links' });
-		expect(routingOf('link', 'getAnalytics').url).toContain('/links/{{$parameter.linkId}}');
+		expect(routingOf('link', 'getAnalytics').url).toContain('/links/{{encodeURIComponent(String($parameter.linkId).trim())}}');
 		expect(routingOf('link', 'update').method).toBe('PUT');
-		expect(routingOf('link', 'update').url).toContain('/links/{{$parameter.linkId}}');
+		expect(routingOf('link', 'update').url).toContain('/links/{{encodeURIComponent(String($parameter.linkId).trim())}}');
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('link')));
 });
@@ -417,13 +470,33 @@ describe('analytics resource extensions', () => {
 describe('message resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('message'));
 	it('routes correctly', () => {
-		expect(routingOf('message', 'getAll').url).toContain('/messages/{{$parameter.platform}}');
+		expect(routingOf('message', 'getAll').url).toContain('/messages/{{encodeURIComponent(String($parameter.platform).trim())}}');
 		expect(routingOf('message', 'send').method).toBe('POST');
-		expect(routingOf('message', 'send').url).toContain('/messages/{{$parameter.platform}}');
+		expect(routingOf('message', 'send').url).toContain('/messages/{{encodeURIComponent(String($parameter.platform).trim())}}');
 		expect(routingOf('message', 'updateStatus').method).toBe('PUT');
-		expect(routingOf('message', 'updateStatus').url).toContain('/messages/{{$parameter.platform}}/{{$parameter.conversationId}}');
+		expect(routingOf('message', 'updateStatus').url).toContain('/messages/{{encodeURIComponent(String($parameter.platform).trim())}}/{{encodeURIComponent(String($parameter.conversationId).trim())}}');
 		expect(routingOf('message', 'getAutoResponse')).toMatchObject({ method: 'GET', url: '/messages/autoresponse' });
 		expect(routingOf('message', 'setAutoResponse')).toMatchObject({ method: 'POST', url: '/messages/autoresponse' });
+	});
+	it('offers WhatsApp alongside Facebook, Instagram and X, alphabetized', () => {
+		expect(MESSAGE_PLATFORM_OPTIONS.map((o) => o.value)).toEqual(['facebook', 'instagram', 'whatsapp', 'twitter']);
+		expectAlphabetized(MESSAGE_PLATFORM_OPTIONS);
+	});
+	it('Get Many can page with the next cursor and caps Limit at the API maximum of 100', () => {
+		const extra = fieldsFor('message', 'getAll').find((f) => f.name === 'additionalFields')!;
+		const options = extra.options as INodeProperties[];
+		const next = options.find((o) => o.name === 'next')!;
+		expect(next.routing?.send).toMatchObject({ type: 'query', property: 'next' });
+		expect(next.default).toBe('');
+		const limit = options.find((o) => o.name === 'limit')!;
+		expect(limit.typeOptions?.maxValue).toBe(100);
+		expectAlphabetized(options);
+	});
+	it('Update Status sends only the values the API accepts (active or archived)', () => {
+		const status = fieldsFor('message', 'updateStatus').find((f) => f.name === 'status')!;
+		expect((status.options as INodePropertyOptions[]).map((o) => o.value)).toEqual(['active', 'archived']);
+		expect(status.default).toBe('archived');
+		expect(status.routing?.send).toMatchObject({ type: 'body', property: 'status' });
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('message')));
 });
@@ -431,7 +504,7 @@ describe('message resource', () => {
 describe('review resource', () => {
 	it('is registered', () => expect(resourceOptions()).toContain('review'));
 	it('routes correctly', () => {
-		expect(routingOf('review', 'get').url).toContain('/reviews/{{$parameter.reviewId}}');
+		expect(routingOf('review', 'get').url).toContain('/reviews/{{encodeURIComponent(String($parameter.reviewId).trim())}}');
 		expect(routingOf('review', 'getAll')).toMatchObject({ method: 'GET', url: '/reviews' });
 		expect(routingOf('review', 'reply')).toMatchObject({ method: 'POST', url: '/reviews' });
 		expect(routingOf('review', 'deleteReply')).toMatchObject({ method: 'DELETE', url: '/reviews' });
@@ -485,7 +558,7 @@ describe('brand resource', () => {
 	it('routes correctly', () => {
 		expect(routingOf('brand', 'getByUser')).toMatchObject({ method: 'GET', url: '/brand/byUser' });
 		expect(routingOf('brand', 'searchKeyword')).toMatchObject({ method: 'GET', url: '/listen/keyword' });
-		expect(routingOf('brand', 'searchPages').url).toContain('/brand/search/{{$parameter.platform}}');
+		expect(routingOf('brand', 'searchPages').url).toContain('/brand/search/{{encodeURIComponent(String($parameter.platform).trim())}}');
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('brand')));
 });
@@ -495,12 +568,12 @@ describe('automation resource', () => {
 	it('routes correctly', () => {
 		expect(routingOf('automation', 'create')).toMatchObject({ method: 'POST', url: '/automations' });
 		expect(routingOf('automation', 'deleteAutomation').method).toBe('DELETE');
-		expect(routingOf('automation', 'deleteAutomation').url).toContain('/automations/{{$parameter.automationId}}');
-		expect(routingOf('automation', 'get').url).toContain('/automations/{{$parameter.automationId}}');
-		expect(routingOf('automation', 'getActivity').url).toContain('/automations/{{$parameter.automationId}}/activity');
+		expect(routingOf('automation', 'deleteAutomation').url).toContain('/automations/{{encodeURIComponent(String($parameter.automationId).trim())}}');
+		expect(routingOf('automation', 'get').url).toContain('/automations/{{encodeURIComponent(String($parameter.automationId).trim())}}');
+		expect(routingOf('automation', 'getActivity').url).toContain('/automations/{{encodeURIComponent(String($parameter.automationId).trim())}}/activity');
 		expect(routingOf('automation', 'getAll')).toMatchObject({ method: 'GET', url: '/automations' });
 		expect(routingOf('automation', 'update').method).toBe('PUT');
-		expect(routingOf('automation', 'update').url).toContain('/automations/{{$parameter.automationId}}');
+		expect(routingOf('automation', 'update').url).toContain('/automations/{{encodeURIComponent(String($parameter.automationId).trim())}}');
 	});
 	it('operations are alphabetized', () => expectAlphabetized(operationsFor('automation')));
 });
@@ -540,8 +613,8 @@ describe('utils additions', () => {
 		expect(routingOf('user', 'getLookups')).toMatchObject({ method: 'GET', url: '/user/lookups' });
 	});
 	it('post getRedditFlair and getInstagramCollaborators route correctly', () => {
-		expect(routingOf('post', 'getRedditFlair').url).toContain('/post/redditFlair/{{$parameter.subreddit}}');
-		expect(routingOf('post', 'getInstagramCollaborators').url).toContain('/post/collaborators/{{$parameter.postId}}');
+		expect(routingOf('post', 'getRedditFlair').url).toContain('/post/redditFlair/{{encodeURIComponent(String($parameter.subreddit).trim())}}');
+		expect(routingOf('post', 'getInstagramCollaborators').url).toContain('/post/collaborators/{{encodeURIComponent(String($parameter.postId).trim())}}');
 	});
 	it('user and post operations remain alphabetized', () => {
 		expectAlphabetized(operationsFor('user'));
@@ -565,7 +638,7 @@ describe('credential Profile-Key precedence edge cases', () => {
 describe('post youtube categories', () => {
 	it('routes correctly', () => {
 		expect(routingOf('post', 'getYouTubeCategories').method).toBe('GET');
-		expect(routingOf('post', 'getYouTubeCategories').url).toContain('/post/youtubeCategories/{{$parameter.region}}');
+		expect(routingOf('post', 'getYouTubeCategories').url).toContain('/post/youtubeCategories/{{encodeURIComponent(String($parameter.region).trim())}}');
 	});
 });
 
@@ -724,10 +797,32 @@ describe('profile generate JWT URL (deprecated)', () => {
 });
 
 describe('operation count', () => {
-	it('matches the 80 operations across 17 resources listed in the README and CHANGELOG', () => {
+	it('matches the 95 operations across 18 resources listed in the README and CHANGELOG', () => {
 		const ops = props.filter((p) => p.name === 'operation');
-		expect(ops).toHaveLength(17);
-		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(80);
+		expect(ops).toHaveLength(18);
+		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(95);
+		for (const text of [readmeText, changelogText]) {
+			expect(text).toContain('95 operations across 18 resources');
+			expect(text).not.toMatch(/\b8[02] operations/);
+		}
+	});
+});
+
+describe('docs and dates', () => {
+	it('gives March 31, 2027 as the X OAuth 1.0a sunset everywhere, never the old date', () => {
+		const credentialHelp = new AyrshareApi().properties.map((p) => p.description ?? '').join('\n');
+		for (const text of [readmeText, changelogText, credentialHelp]) {
+			expect(text).toContain('March 31, 2027');
+			expect(text).not.toContain('January 31, 2027');
+		}
+	});
+	it('links the X keys guide directly, not through the old redirect', () => {
+		const readme = readmeText;
+		expect(readme).not.toContain('docs.ayrshare.com/x-api-setup');
+		expect(readme).toContain('https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys');
+	});
+	it('uses the n8n guide as the package homepage', () => {
+		expect(packageJson.homepage).toBe('https://www.ayrshare.com/docs/packages-guides/n8n');
 	});
 });
 
@@ -808,6 +903,142 @@ describe('optional Profile-Key on get and revoke', () => {
 			const result = await run(blank, '');
 			expect(Object.keys(result.headers!)).not.toContain('Profile-Key');
 			expect(result.headers!.Authorization).toBe('Bearer test-key');
+		}
+	});
+});
+
+describe('IDs in request paths', () => {
+	type RoutedOption = INodePropertyOptions & {
+		routing?: { request?: { url?: string }; send?: { preSend?: unknown[] } };
+	};
+	const ENCODED = /\{\{encodeURIComponent\(String\(\$parameter\.(\w+)\)\.trim\(\)\)\}\}/g;
+	const API = 'https://api.ayrshare.com/api';
+	const deleteComments = () => routingOf('comments', 'delete').url;
+	// Resolves a URL expression for the given values, as n8n does before sending.
+	const resolve = (url: string, values: Record<string, unknown>) =>
+		url.slice(1).replace(ENCODED, (_, name: string) => encodeURIComponent(String(values[name]).trim()));
+	const check = (url: string) =>
+		validateRequestPath.call(
+			{
+				getNode: () => ({ name: 'Ayrshare', type: 'n8n-nodes-ayrshare.ayrshare', typeVersion: 1 }),
+			} as unknown as IExecuteSingleFunctions,
+			{ url, method: 'DELETE' },
+		);
+
+	it('encodes every parameter in a path and checks the path before sending', () => {
+		const checked: string[] = [];
+		for (const resource of resourceOptions()) {
+			for (const opt of operationsFor(resource) as RoutedOption[]) {
+				const url = opt.routing?.request?.url;
+				if (typeof url !== 'string' || !url.includes('$parameter')) continue;
+				const label = `${resource} ${String(opt.value)}`;
+				checked.push(label);
+				expect(url.replace(ENCODED, ''), label).not.toContain('{{');
+				const preSend = opt.routing?.send?.preSend ?? [];
+				// link sessions have a stricter check of their own
+				expect(preSend, label).toContain(resource === 'profiles' ? validateSessionId : validateRequestPath);
+			}
+		}
+		expect(checked).toHaveLength(25);
+	});
+	it('builds the same expression as the link session URLs', () => {
+		expect(pathParameter('postId')).toBe('{{encodeURIComponent(String($parameter.postId).trim())}}');
+		expect(routingOf('profiles', 'getLinkSession').url).toContain(pathParameter('sessionId'));
+	});
+	it('keeps a path, query or fragment inside an ID in its own segment', () => {
+		for (const [id, path] of [
+			['../profiles', '/api/comments/..%2Fprofiles'],
+			['abc?searchPlatformId=true', '/api/comments/abc%3FsearchPlatformId%3Dtrue'],
+			['abc#x', '/api/comments/abc%23x'],
+			['%2e%2e', '/api/comments/%252e%252e'],
+		]) {
+			const url = new URL(API + resolve(deleteComments(), { postId: id }));
+			expect(url.pathname).toBe(path);
+			expect(url.search).toBe('');
+		}
+	});
+	it('stops an ID that would reach another endpoint, such as DELETE /profiles', async () => {
+		// without the check, new URL() resolves /api/comments/.. to /api/
+		expect(new URL(`${API}/comments/..`).pathname).toBe('/api/');
+		for (const id of ['..', '.', ' .. ', '', '   ', undefined]) {
+			await expect(check(resolve(deleteComments(), { postId: id ?? '' }))).rejects.toThrow(
+				'An ID in this request is empty or not valid',
+			);
+		}
+		for (const url of ['/comments/%2e%2e', '/comments/%2E.', '/comments/', '/automations//activity', '/comments/..?x=1']) {
+			await expect(check(url)).rejects.toThrow('An ID in this request is empty or not valid');
+		}
+	});
+	it('sends real IDs unchanged, apart from URL encoding', async () => {
+		const update = routingOf('message', 'updateStatus').url;
+		for (const [id, encoded] of [
+			['Gd8cVdQqLs4OE2Hx2cnZ', 'Gd8cVdQqLs4OE2Hx2cnZ'],
+			['urn:li:share:7012345678901234567', 'urn%3Ali%3Ashare%3A7012345678901234567'],
+			['123456789_987654321', '123456789_987654321'],
+			[' t_10161117434308444\n', 't_10161117434308444'],
+			['aWdfZAG06MTpJR01lc3NhZA/+==', 'aWdfZAG06MTpJR01lc3NhZA%2F%2B%3D%3D'],
+		]) {
+			const url = resolve(update, { platform: 'instagram', conversationId: id });
+			expect(url).toBe(`/messages/instagram/${encoded}`);
+			await expect(check(url)).resolves.toMatchObject({ url });
+		}
+	});
+});
+
+describe('credential hosts and key handling', () => {
+	const cred = new AyrshareApi();
+	const field = (name: string) => cred.properties.find((p) => p.name === name)!;
+
+	it('lets the HTTP Request node send the credential only to api.ayrshare.com by default', () => {
+		expect(field('allowedHttpRequestDomains').default).toBe('domains');
+		expect(field('allowedDomains').default).toBe('api.ayrshare.com');
+		expectAlphabetized(field('allowedHttpRequestDomains').options as INodePropertyOptions[]);
+		const allowed = field('allowedDomains').default as string;
+		expect(isDomainAllowed({ url: 'https://api.ayrshare.com/api/user', allowedDomains: allowed })).toBe(true);
+		expect(isDomainAllowed({ url: 'https://attacker.example/collect', allowedDomains: allowed })).toBe(false);
+		expect(isDomainAllowed({ url: 'https://api.ayrshare.com.attacker.example/', allowedDomains: allowed })).toBe(false);
+	});
+	it('keeps n8n from adding its own copies of the domain fields, whose default allows every host', () => {
+		expect(injectDomainRestrictionFields(cred)).toHaveLength(cred.properties.length);
+	});
+	it('trims the API key and Profile Key, and sends no Profile-Key of only spaces', async () => {
+		const result = await cred.authenticate({ apiKey: ' test-key\n', profileKey: '   ' }, { url: '/user' });
+		expect(result.headers!.Authorization).toBe('Bearer test-key');
+		expect(result.headers!).not.toHaveProperty('Profile-Key');
+		const withProfile = await cred.authenticate({ apiKey: 'test-key', profileKey: ' profile-1\n' }, { url: '/user' });
+		expect(withProfile.headers!['Profile-Key']).toBe('profile-1');
+	});
+});
+
+describe('message Get Many next cursor', () => {
+	const run = (qs?: Record<string, unknown>) =>
+		omitBlankNextCursor.call({} as IExecuteSingleFunctions, { url: '/messages/facebook', qs } as IHttpRequestOptions);
+
+	it('runs whenever the cursor is sent', () => {
+		const options = fieldsFor('message', 'getAll').find((f) => f.name === 'additionalFields')!
+			.options as INodeProperties[];
+		expect(options.find((o) => o.name === 'next')!.routing?.send?.preSend).toContain(omitBlankNextCursor);
+	});
+	it('leaves a blank cursor out, so a paging loop can start on the first page', async () => {
+		for (const next of ['', '   ', undefined, null]) {
+			const result = await run({ next, status: 'active' });
+			expect(result.qs).toEqual({ status: 'active' });
+		}
+	});
+	it('sends a filled-in cursor, trimmed', async () => {
+		expect((await run({ next: ' cursor-2\n' })).qs).toEqual({ next: 'cursor-2' });
+		expect((await run()).qs).toBeUndefined();
+	});
+});
+
+describe('webhook signing secrets', () => {
+	it('tell the user the secret is saved in the workflow', () => {
+		const rotate = fieldsFor('webhook', 'rotateSecret').find((f) => f.name === 'secret')!;
+		const register = (fieldsFor('webhook', 'register').find((f) => f.name === 'additionalFields')!
+			.options as INodeProperties[]).find((o) => o.name === 'secret')!;
+		for (const f of [rotate, register]) {
+			expect(f.typeOptions?.password).toBe(true);
+			expect(f.description).toContain('n8n variable or external secret');
 		}
 	});
 });

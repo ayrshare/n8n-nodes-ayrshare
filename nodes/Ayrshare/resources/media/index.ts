@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORM_OPTIONS } from '../shared';
+import { pathParameter, validateRequestPath } from '../requestPath';
 
 const showOnlyForMedia = {
 	resource: ['media'],
@@ -15,6 +16,21 @@ export const mediaDescription: INodeProperties[] = [
 			show: showOnlyForMedia,
 		},
 		options: [
+			{
+				name: 'Get Instagram Audio',
+				value: 'getInstagramAudio',
+				action: 'Get an instagram audio track',
+				description: 'Get the title, artist, duration and artwork of an Instagram audio track for Reels',
+				routing: {
+					request: {
+						method: 'GET',
+						url: `=/media/instagram/audio/${pathParameter('audioId')}`,
+					},
+					send: {
+						preSend: [validateRequestPath],
+					},
+				},
+			},
 			{
 				name: 'Get Many',
 				value: 'getAll',
@@ -60,6 +76,18 @@ export const mediaDescription: INodeProperties[] = [
 					request: {
 						method: 'POST',
 						url: '/media/resize',
+					},
+				},
+			},
+			{
+				name: 'Search Instagram Audio',
+				value: 'searchInstagramAudio',
+				action: 'Search instagram audio',
+				description: 'Search Instagram audio to use in a Reel through instagramOptions.audioId',
+				routing: {
+					request: {
+						method: 'GET',
+						url: '/media/instagram/audio/search',
 					},
 				},
 			},
@@ -313,6 +341,85 @@ export const mediaDescription: INodeProperties[] = [
 					send: {
 						type: 'body',
 						property: 'mode',
+					},
+				},
+			},
+		],
+	},
+	{
+		displayName: 'Audio ID',
+		name: 'audioId',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'ID of the Instagram audio track, as returned by Search Instagram Audio',
+		displayOptions: {
+			show: { resource: ['media'], operation: ['getInstagramAudio'] },
+		},
+	},
+	{
+		displayName: 'Search Query',
+		name: 'query',
+		type: 'string',
+		required: true,
+		default: '',
+		description: 'Song title, artist or keywords to search for',
+		displayOptions: {
+			show: { resource: ['media'], operation: ['searchInstagramAudio'] },
+		},
+		routing: {
+			send: {
+				type: 'query',
+				property: 'query',
+			},
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'audioSearchOptions',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: { resource: ['media'], operation: ['searchInstagramAudio'] },
+		},
+		options: [
+			{
+				displayName: 'Audio Type',
+				name: 'audioType',
+				type: 'options',
+				options: [
+					{
+						name: 'Music',
+						value: 'music',
+						description: 'Licensed commercial tracks',
+					},
+					{
+						name: 'Original Sound',
+						value: 'original_sound',
+						description: "Audio from other creators' Reels",
+					},
+				],
+				default: 'music',
+				description: 'Which catalog to search',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'audioType',
+					},
+				},
+			},
+			{
+				displayName: 'Limit',
+				name: 'limit',
+				type: 'number',
+				typeOptions: { minValue: 1, maxValue: 100 },
+				default: 50,
+				description: 'Max number of results to return',
+				routing: {
+					send: {
+						type: 'query',
+						property: 'limit',
 					},
 				},
 			},
