@@ -15,7 +15,8 @@ export const googleAdsCampaignDescription: INodeProperties[] = [
 				name: 'Get',
 				value: 'get',
 				action: 'Get a campaign',
-				description: "Get a Google Ads campaign created through Ayrshare: its status, daily budget and Google's review of each ad. Read only.",
+				description:
+					"Get a Google Ads campaign created through Ayrshare: its status, daily budget and Google's review of each ad. Read only.",
 				routing: {
 					request: {
 						method: 'GET',

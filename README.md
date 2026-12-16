@@ -46,7 +46,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Ad Targeting** | Get DSA Recommendations (Facebook/Instagram), Search Cities, Search Interests, Search Regions |
 | **Google Ads Campaign** | Get |
 
-**Ads:** the five Ads resources only read data. None of them boost a post, create a campaign or change an ad, so none of them spend money. Each operation has a **Network** field listing the networks its endpoint supports: Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok or YouTube. The Ads API needs a Launch, Business or Enterprise plan. Run **Ad Delegation → Get Many** with a credential that has no Profile Key.
+**Ads:** the five Ads resources only read data. None of them boost a post, create a campaign or change an ad, so none of them spend money. Every operation that works on several networks has a **Network** field listing the ones its endpoint supports: Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok or YouTube. Ad Delegation → Get Many and Google Ads Campaign → Get have no Network field. The Ads API needs a Launch, Business or Enterprise plan. Run **Ad Delegation → Get Many** with a credential that has no Profile Key.
 
 Anything not covered by an operation can be called with the same stored credential via
 n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*). By default the

@@ -1,6 +1,13 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { validateRequestPath } from '../requestPath';
-import { adNetworkField, adsUrl, NEXT_PAGE_DESCRIPTION, onlyFor, query, type AdNetwork } from '../ad/shared';
+import {
+	adNetworkField,
+	adsUrl,
+	NEXT_PAGE_DESCRIPTION,
+	onlyFor,
+	query,
+	type AdNetwork,
+} from '../ad/shared';
 
 const RESOURCE = 'adAudience';
 

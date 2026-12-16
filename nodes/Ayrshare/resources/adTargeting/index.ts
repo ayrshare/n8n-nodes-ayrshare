@@ -19,8 +19,12 @@ export const AD_TARGETING_NETWORKS: Record<string, AdNetwork[]> = {
 	searchRegions: ['facebook', 'instagram', 'tiktok', 'youtube'],
 };
 
-const show = (operation: string) => ({
-	show: { resource: [RESOURCE], operation: [operation] },
+const show = (operation: string, networks?: AdNetwork[]) => ({
+	show: {
+		resource: [RESOURCE],
+		operation: [operation],
+		...(networks ? { adNetwork: networks } : {}),
+	},
 });
 
 function getOperation(
@@ -113,9 +117,10 @@ export const adTargetingDescription: INodeProperties[] = [
 		displayName: 'Search',
 		name: 'search',
 		type: 'string',
+		required: true,
 		default: '',
 		placeholder: 'e.g. Boston',
-		description: 'The city name to look for. Required for YouTube.',
+		description: 'The city name to look for, in full or in part',
 		displayOptions: show('searchCities'),
 		routing: query('search'),
 	},
@@ -211,8 +216,21 @@ export const adTargetingDescription: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. California',
-		description: 'The region name to look for. Required for TikTok and YouTube.',
-		displayOptions: show('searchRegions'),
+		description:
+			'The region name to look for, in full or in part. Leave empty to list every region.',
+		displayOptions: show('searchRegions', ['facebook', 'instagram']),
+		routing: query('search'),
+	},
+	{
+		displayName: 'Search',
+		name: 'search',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. California',
+		description:
+			'The region name to look for, in full or in part. TikTok and YouTube searches need one.',
+		displayOptions: show('searchRegions', ['tiktok', 'youtube']),
 		routing: query('search'),
 	},
 	{

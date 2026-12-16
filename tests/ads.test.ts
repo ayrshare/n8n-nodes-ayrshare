@@ -1,10 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import type {
-	IExecuteSingleFunctions,
-	INodeProperties,
-	INodePropertyOptions,
-} from 'n8n-workflow';
+import type { IExecuteSingleFunctions, INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { pathParameter, validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
 import { AD_NETWORKS } from '../nodes/Ayrshare/resources/ad';
@@ -63,7 +59,9 @@ function expectAlphabetized(labels: string[]) {
 const ENCODED = /\{\{encodeURIComponent\(String\(\$parameter\.(\w+)\)\.trim\(\)\)\}\}/g;
 // Resolves a URL expression for the given values, as n8n does before sending.
 const resolve = (url: string, values: Record<string, unknown>) =>
-	url.slice(1).replace(ENCODED, (_, name: string) => encodeURIComponent(String(values[name]).trim()));
+	url
+		.slice(1)
+		.replace(ENCODED, (_, name: string) => encodeURIComponent(String(values[name]).trim()));
 const check = (url: string) =>
 	validateRequestPath.call(
 		{
@@ -74,15 +72,35 @@ const check = (url: string) =>
 
 // The read-only endpoints, as the API docs list them: GET /ads/{network}/{endpoint}.
 const READ_ENDPOINTS: Array<[string, string, string, string[]]> = [
-	['ad', 'getAccounts', 'accounts', ['facebook', 'google', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube']],
+	[
+		'ad',
+		'getAccounts',
+		'accounts',
+		['facebook', 'google', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
+	],
 	['ad', 'getAds', 'ads', ['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube']],
 	['ad', 'getCampaigns', 'campaigns', ['facebook', 'instagram']],
-	['ad', 'getHistory', 'history', ['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube']],
-	['ad', 'getInsights', 'insights', ['facebook', 'google', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube']],
+	[
+		'ad',
+		'getHistory',
+		'history',
+		['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
+	],
+	[
+		'ad',
+		'getInsights',
+		'insights',
+		['facebook', 'google', 'instagram', 'reddit', 'snapchat', 'tiktok', 'youtube'],
+	],
 	['adAudience', 'getAll', 'audiences', ['facebook', 'instagram', 'reddit', 'snapchat', 'youtube']],
 	['adTargeting', 'getDsaRecommendations', 'dsaRecommendations', ['facebook', 'instagram']],
 	['adTargeting', 'searchCities', 'cities', ['facebook', 'instagram', 'youtube']],
-	['adTargeting', 'searchInterests', 'interests', ['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok']],
+	[
+		'adTargeting',
+		'searchInterests',
+		'interests',
+		['facebook', 'instagram', 'reddit', 'snapchat', 'tiktok'],
+	],
 	['adTargeting', 'searchRegions', 'regions', ['facebook', 'instagram', 'tiktok', 'youtube']],
 ];
 
@@ -118,15 +136,20 @@ describe('Ads resources', () => {
 });
 
 describe('Ads network field', () => {
-	it.each(READ_ENDPOINTS)('%s %s calls GET /ads/{network}/%s on its networks only', (resource, operation, endpoint, networks) => {
-		const op = operationsFor(resource).find((o) => o.value === operation)!;
-		expect(op.routing.request.url).toBe(`=/ads/${pathParameter('adNetwork')}/${endpoint}`);
-		expect(op.routing.send?.preSend).toContain(validateRequestPath);
-		expect([...networksOf(resource, operation)].sort()).toEqual(networks);
-		for (const network of networks) {
-			expect(resolve(op.routing.request.url, { adNetwork: network })).toBe(`/ads/${network}/${endpoint}`);
-		}
-	});
+	it.each(READ_ENDPOINTS)(
+		'%s %s calls GET /ads/{network}/%s on its networks only',
+		(resource, operation, endpoint, networks) => {
+			const op = operationsFor(resource).find((o) => o.value === operation)!;
+			expect(op.routing.request.url).toBe(`=/ads/${pathParameter('adNetwork')}/${endpoint}`);
+			expect(op.routing.send?.preSend).toContain(validateRequestPath);
+			expect([...networksOf(resource, operation)].sort()).toEqual(networks);
+			for (const network of networks) {
+				expect(resolve(op.routing.request.url, { adNetwork: network })).toBe(
+					`/ads/${network}/${endpoint}`,
+				);
+			}
+		},
+	);
 	it('covers the 47 read-only network endpoints, plus Google Get Campaign and Get Delegations', () => {
 		const tables = { ...AD_NETWORKS, ...AD_AUDIENCE_NETWORKS, ...AD_TARGETING_NETWORKS };
 		const total = Object.values(tables).reduce((n, list) => n + list.length, 0);
@@ -169,8 +192,37 @@ describe('Ad fields', () => {
 		}
 	});
 	it('offers Campaign ID only where the API filters by it', () => {
-		const campaign = collectionOptions('ad', 'getAds', 'filters').find((o) => o.name === 'campaignId')!;
-		expect(campaign.displayOptions?.show?.['/adNetwork']).toEqual(['reddit', 'snapchat', 'tiktok', 'youtube']);
+		const campaign = collectionOptions('ad', 'getAds', 'filters').find(
+			(o) => o.name === 'campaignId',
+		)!;
+		expect(campaign.displayOptions?.show?.['/adNetwork']).toEqual([
+			'reddit',
+			'snapchat',
+			'tiktok',
+			'youtube',
+		]);
+	});
+	it('offers each network only the ad statuses it accepts, all sent as status', () => {
+		const statuses = collectionOptions('ad', 'getAds', 'filters').filter(
+			(o) => o.displayName === 'Status',
+		);
+		const byNetwork: Record<string, string[]> = {};
+		for (const status of statuses) {
+			expect(status.routing?.send).toEqual({ type: 'query', property: 'status' });
+			const values = (status.options as INodePropertyOptions[]).map((o) => o.value as string);
+			for (const network of status.displayOptions?.show?.['/adNetwork'] as string[]) {
+				expect(byNetwork[network], network).toBeUndefined();
+				byNetwork[network] = values;
+			}
+		}
+		expect(byNetwork).toEqual({
+			facebook: ['active', 'archived', 'deleted', 'paused'],
+			instagram: ['active', 'archived', 'deleted', 'paused'],
+			reddit: ['active', 'archived', 'deleted', 'paused'],
+			snapchat: ['active', 'paused'],
+			tiktok: ['active', 'paused'],
+			youtube: ['active', 'deleted', 'paused'],
+		});
 	});
 	it('caps Get Boosted Ads at the API maximum of 300', () => {
 		const limit = collectionOptions('ad', 'getAds', 'filters').find((o) => o.name === 'limit')!;
@@ -186,7 +238,11 @@ describe('Ad fields', () => {
 		expect(levels).toHaveLength(2);
 		const [full, adOnly] = levels;
 		expect(full.displayOptions?.show?.adNetwork).toEqual(['facebook', 'google', 'instagram']);
-		expect((full.options as INodePropertyOptions[]).map((o) => o.value)).toEqual(['ad', 'adSet', 'campaign']);
+		expect((full.options as INodePropertyOptions[]).map((o) => o.value)).toEqual([
+			'ad',
+			'adSet',
+			'campaign',
+		]);
 		expect((adOnly.options as INodePropertyOptions[]).map((o) => o.value)).toEqual(['ad']);
 		for (const level of levels) {
 			expect(level.required).toBe(true);
@@ -195,7 +251,9 @@ describe('Ad fields', () => {
 	});
 	it('needs IDs for Google insights only', () => {
 		const ids = fieldsFor('ad', 'getInsights').filter((p) => p.name === 'ids');
-		const google = ids.find((p) => (p.displayOptions?.show?.adNetwork as string[]).includes('google'))!;
+		const google = ids.find((p) =>
+			(p.displayOptions?.show?.adNetwork as string[]).includes('google'),
+		)!;
 		const others = ids.find((p) => p !== google)!;
 		expect(google.required).toBe(true);
 		expect(others.required).toBeFalsy();
@@ -221,6 +279,22 @@ describe('Ad Targeting, Ad Audience, Ad Delegation and Google Ads Campaign field
 		expect(field('adTargeting', 'getDsaRecommendations', 'accountId').required).toBe(true);
 		expect(field('adAudience', 'getAll', 'accountId').required).toBe(true);
 	});
+	it('needs a search term for cities everywhere, and for regions on TikTok and YouTube', () => {
+		const cities = fieldsFor('adTargeting', 'searchCities').filter((p) => p.name === 'search');
+		expect(cities).toHaveLength(1);
+		expect(cities[0].required).toBe(true);
+		const regions = fieldsFor('adTargeting', 'searchRegions').filter((p) => p.name === 'search');
+		const required = regions
+			.filter((p) => p.required)
+			.flatMap((p) => p.displayOptions?.show?.adNetwork as string[]);
+		const optional = regions
+			.filter((p) => !p.required)
+			.flatMap((p) => p.displayOptions?.show?.adNetwork as string[]);
+		expect(required).toEqual(['tiktok', 'youtube']);
+		expect(optional).toEqual(['facebook', 'instagram']);
+		for (const p of [...cities, ...regions])
+			expect(p.routing?.send).toEqual({ type: 'query', property: 'search' });
+	});
 	it('sends Special Ad Categories as a list, on Facebook only', () => {
 		const categories = collectionOptions('adTargeting', 'searchInterests', 'additionalFields').find(
 			(o) => o.name === 'specialAdCategories',
@@ -241,7 +315,9 @@ describe('Ad Targeting, Ad Audience, Ad Delegation and Google Ads Campaign field
 		const [op] = operationsFor('adDelegation');
 		expect(op.routing.request).toEqual({ method: 'GET', url: '/ads/delegations' });
 		expect(op.description).toContain('without a Profile Key');
-		const limit = collectionOptions('adDelegation', 'getAll', 'additionalFields').find((o) => o.name === 'limit')!;
+		const limit = collectionOptions('adDelegation', 'getAll', 'additionalFields').find(
+			(o) => o.name === 'limit',
+		)!;
 		expect(limit.typeOptions?.maxValue).toBe(500);
 	});
 	it('gets a Google campaign by an encoded, checked ID', async () => {
@@ -249,7 +325,9 @@ describe('Ad Targeting, Ad Audience, Ad Delegation and Google Ads Campaign field
 		expect(op.routing.request.url).toBe(`=/ads/google/campaigns/${pathParameter('campaignId')}`);
 		expect(op.routing.send?.preSend).toContain(validateRequestPath);
 		expect(field('googleAdsCampaign', 'get', 'campaignId').required).toBe(true);
-		expect(resolve(op.routing.request.url, { campaignId: ' 123/456 ' })).toBe('/ads/google/campaigns/123%2F456');
+		expect(resolve(op.routing.request.url, { campaignId: ' 123/456 ' })).toBe(
+			'/ads/google/campaigns/123%2F456',
+		);
 		await expect(check(resolve(op.routing.request.url, { campaignId: '..' }))).rejects.toThrow();
 	});
 	it('sorts every Ads collection by label', () => {
@@ -274,11 +352,20 @@ describe('Ad Targeting, Ad Audience, Ad Delegation and Google Ads Campaign field
 
 describe('Ads docs', () => {
 	it('lists every Ads resource and says they only read data', () => {
-		for (const name of ['**Ad**', '**Ad Audience**', '**Ad Delegation**', '**Ad Targeting**', '**Google Ads Campaign**']) {
+		for (const name of [
+			'**Ad**',
+			'**Ad Audience**',
+			'**Ad Delegation**',
+			'**Ad Targeting**',
+			'**Google Ads Campaign**',
+		]) {
 			expect(readmeText).toContain(name);
 			expect(changelogText).toContain(name);
 		}
 		expect(readmeText).toContain('none of them spend money');
+		expect(readmeText).toContain(
+			'Ad Delegation → Get Many and Google Ads Campaign → Get have no Network field',
+		);
 		expect(changelogText).toContain('none spend money');
 	});
 });

@@ -141,6 +141,24 @@ const commonFilters = (limitMax?: number): INodeProperties[] => [
 	...socialPostIdOptions,
 ];
 
+// Each network accepts its own status values, so each group gets its own Status field.
+const STATUS_GROUPS: Array<[string, AdNetwork[], string[]]> = [
+	['status', ['facebook', 'instagram', 'reddit'], ['active', 'archived', 'deleted', 'paused']],
+	['statusActiveOrPaused', ['snapchat', 'tiktok'], ['active', 'paused']],
+	['statusYouTube', ['youtube'], ['active', 'deleted', 'paused']],
+];
+
+const statusOptions: INodeProperties[] = STATUS_GROUPS.map(([name, networks, values]) => ({
+	displayName: 'Status',
+	name,
+	type: 'options',
+	default: 'active',
+	description: 'Only ads with this status',
+	displayOptions: onlyFor(networks),
+	options: values.map((value) => ({ name: value[0].toUpperCase() + value.slice(1), value })),
+	routing: query('status'),
+}));
+
 export const adDescription: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -223,21 +241,7 @@ export const adDescription: INodeProperties[] = [
 				displayOptions: onlyFor(['reddit', 'snapchat', 'tiktok', 'youtube']),
 				routing: query('campaignId'),
 			},
-			{
-				displayName: 'Status',
-				name: 'status',
-				type: 'options',
-				default: 'active',
-				description:
-					'Only ads with this status. Snapchat and TikTok support Active and Paused, YouTube also Deleted, Reddit also Archived.',
-				options: [
-					{ name: 'Active', value: 'active' },
-					{ name: 'Archived', value: 'archived' },
-					{ name: 'Deleted', value: 'deleted' },
-					{ name: 'Paused', value: 'paused' },
-				],
-				routing: query('status'),
-			},
+			...statusOptions,
 		]),
 	},
 
@@ -316,7 +320,8 @@ export const adDescription: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'e.g. 120210000000000001,120210000000000002',
-		description: 'Comma-separated campaign, ad group or ad IDs from Google Ads Campaign → Create, up to 50',
+		description:
+			'Comma-separated campaign, ad group or ad IDs from Google Ads Campaign → Create, up to 50',
 		displayOptions: show('getInsights', ['google']),
 		routing: query('ids'),
 	},
@@ -385,11 +390,7 @@ export const adDescription: INodeProperties[] = [
 				...nextOption,
 				displayOptions: onlyFor(['facebook', 'instagram']),
 			},
-			dateOption(
-				'Start Date',
-				'startDate',
-				'First day, as YYYY-MM-DD. Defaults to 30 days ago.',
-			),
+			dateOption('Start Date', 'startDate', 'First day, as YYYY-MM-DD. Defaults to 30 days ago.'),
 		],
 	},
 ];
