@@ -29,7 +29,7 @@ Initial release: 95 operations across 18 resources.
 
 - List operations output one item per result, and an empty list outputs no items and no error
 - Return All and Limit on every list operation. Return All follows the API's page cursor on History Get by Platform, Message Get Many, Automation Get Activity and Profile Get Many. It waits when Facebook or Instagram asks for a pause
-- Comment Get Many joins every network's comments into one list, with a `platform` field on each
+- Comment Get Many joins every network's comments into one list, with a `platform` field on each. A network that failed is output as an error item
 
 ### Errors
 
@@ -50,4 +50,3 @@ Initial release: 95 operations across 18 resources.
 ### Safety
 
 - IDs placed in a request path are trimmed and URL-encoded. An empty, `.` or `..` ID is rejected before the request is sent, so it can't reach another endpoint
-- Message → Get Many leaves a blank Next Page Cursor out of the request

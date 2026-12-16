@@ -12,6 +12,8 @@ import type {
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import {
 	extractResults,
+	firstList,
+	metaPaginationNext,
 	paginateList,
 	type ListConfig,
 } from '../nodes/Ayrshare/resources/listOutput';
@@ -47,6 +49,7 @@ async function runList(
 	pages: Body[] | ((qs: IDataObject) => Body),
 	parameters: IDataObject = {},
 	qs: IDataObject = {},
+	options: IDataObject = { url: '/x', method: 'GET' },
 ) {
 	const requests: IHttpRequestOptions[] = [];
 	let call = 0;
@@ -64,7 +67,7 @@ async function runList(
 		helpers: { httpRequestWithAuthentication: request },
 	} as unknown as IExecutePaginationFunctions;
 	const requestData = {
-		options: { url: '/x', method: 'GET', qs },
+		options: { ...options, qs },
 		preSend: [],
 		postReceive: [],
 	} as unknown as DeclarativeRestApiSettings.ResultOptions;
@@ -173,7 +176,7 @@ describe('paginateList', () => {
 		expect(requests.map((r) => (r.qs as IDataObject).limit)).toEqual([2, 1]);
 	});
 
-	it('stops on an empty page or a repeated cursor, so it cannot loop', async () => {
+	it('stops on a repeated cursor or after the page cap, so it cannot loop', async () => {
 		const repeat = await runList(
 			cursorConfig,
 			() => ({ messages: [{ id: 1 }], meta: { next: 'same' } }),
@@ -182,11 +185,91 @@ describe('paginateList', () => {
 			},
 		);
 		expect(repeat.requests).toHaveLength(2);
-		const empty = await runList(cursorConfig, [{ messages: [], meta: { next: 'c1' } }], {
-			returnAll: true,
+		let n = 0;
+		const endless = await runList(
+			cursorConfig,
+			() => ({ messages: [], meta: { next: `c${n++}` } }),
+			{
+				returnAll: true,
+			},
+		);
+		expect(endless.requests).toHaveLength(1000);
+	});
+
+	it('sends every request option n8n built on each page, with the cursor added', async () => {
+		const options = {
+			url: '/x',
+			method: 'GET',
+			baseURL: 'https://api.ayrshare.com/api',
+			headers: { 'Profile-Key': 'p' },
+			timeout: 1234,
+			qs: { status: 'success' },
+		};
+		const { requests } = await runList(
+			cursorConfig,
+			[{ messages: [{ id: 1 }], meta: { next: 'a' } }, { messages: [{ id: 2 }] }],
+			{ returnAll: true },
+			options.qs,
+			options,
+		);
+		for (const request of requests) {
+			expect(request).toMatchObject({
+				baseURL: options.baseURL,
+				headers: options.headers,
+				timeout: 1234,
+			});
+		}
+		expect(requests[1].qs).toMatchObject({ status: 'success', next: 'a' });
+	});
+
+	it('stops when the API says there are no more pages, even with a cursor', async () => {
+		const config: ListConfig = {
+			results: 'messages',
+			cursor: { param: 'next', next: metaPaginationNext },
+		};
+		const { requests } = await runList(
+			config,
+			[{ messages: [{ id: 1 }], meta: { pagination: { hasMore: false, next: 'a' } } }],
+			{ returnAll: true },
+		);
+		expect(requests).toHaveLength(1);
+	});
+
+	it('throws an error sent with HTTP 200, unless it only means nothing was found', async () => {
+		const config: ListConfig = {
+			results: firstList(['linkedin']),
+			noResults: (body) => (body.linkedin as IDataObject)?.code === 221,
+		};
+		await expect(
+			runList(config, [{ linkedin: { status: 'error', code: 348, message: 'Not linked' } }]),
+		).rejects.toMatchObject({ httpCode: '200' });
+		const none = await runList(config, [{ linkedin: { status: 'error', code: 221 } }]);
+		expect(none.items).toEqual([]);
+	});
+
+	it('throws a redirect or other status outside 2xx', async () => {
+		await expect(runList({ results: 'a' }, [new HttpError(304, '')])).rejects.toMatchObject({
+			httpCode: '304',
 		});
-		expect(empty.requests).toHaveLength(1);
-		expect(empty.items).toEqual([]);
+	});
+
+	it.each([0, 2.5, Number.NaN, -1])('rejects a Limit of %s before any request', async (limit) => {
+		const run = runList({ results: 'a' }, [{ a: [] }], { returnAll: false, limit });
+		await expect(run).rejects.toThrow('Limit must be a whole number of 1 or more');
+	});
+
+	it('reads on past an empty filtered page while the API has more', async () => {
+		const { items, requests } = await runList(
+			cursorConfig,
+			[
+				{ messages: [{ id: 1 }], meta: { next: 'a' } },
+				{ messages: [], meta: { next: 'b' } },
+				{ messages: [{ id: 2 }] },
+			],
+			{ returnAll: true },
+		);
+		expect(items.map((i) => i.id)).toEqual([1, 2]);
+		expect(requests).toHaveLength(3);
 	});
 
 	it('reads error responses itself and throws them with the API message', async () => {
@@ -295,14 +378,17 @@ describe('paginateList', () => {
 		expect(sleep).toHaveBeenCalledTimes(3);
 	});
 
-	it('counts a pause of 0 seconds as 1, so it cannot repeat without end', async () => {
-		const { items } = await runList(
+	it('reads a paused page again at most 3 times, then keeps the last read', async () => {
+		const { items, requests } = await runList(
 			cursorConfig,
 			() => ({ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 0 }),
 			{ returnAll: true },
 		);
 		expect(items).toEqual([{ id: 1 }]);
-		expect(sleep).toHaveBeenCalledTimes(180);
+		expect(requests).toHaveLength(4);
+		// a pause of 0 seconds is waited as 1
+		expect(sleep).toHaveBeenCalledWith(1000);
+		expect(sleep).toHaveBeenCalledTimes(3);
 	});
 
 	it('waits and sends the same request again when asked to pause before any result', async () => {
@@ -384,11 +470,12 @@ const SPLITS: Array<[string, string, unknown, IDataObject[]]> = [
 			instagram: [{ commentId: '2' }],
 			status: 'success',
 			id: 'p',
-			errors: [{ code: 1 }],
+			errors: [{ platform: 'tiktok', status: 'error', code: 1 }],
 		},
 		[
 			{ platform: 'facebook', commentId: '1' },
 			{ platform: 'instagram', commentId: '2' },
+			{ platform: 'tiktok', status: 'error', code: 1 },
 		],
 	],
 	['media', 'getAll', [{ fileName: 'a.png' }], [{ fileName: 'a.png' }]],
@@ -523,6 +610,9 @@ const EMPTY: Array<[string, string, unknown]> = [
 	['hashtag', 'recommend', { keyword: 'k' }],
 ];
 
+// Brand Search Keyword takes 10 to 100 tweets
+const LIMIT_MINIMUMS: Record<string, number> = { 'brand:searchKeyword': 10 };
+
 // search operations whose API returns one capped page: Limit only, no Return All
 const LIMIT_ONLY = ['searchInstagramAudio', 'searchKeyword'];
 
@@ -547,7 +637,11 @@ describe('list operations', () => {
 		expect(routing.send?.paginate).toBe(true);
 		expect(typeof routing.operations?.pagination).toBe('function');
 		const limit = shownFields(resource, op).find((f) => f.name === 'limit')!;
-		expect(limit).toMatchObject({ type: 'number', default: 50, typeOptions: { minValue: 1 } });
+		expect(limit).toMatchObject({
+			type: 'number',
+			default: 50,
+			typeOptions: { minValue: LIMIT_MINIMUMS[`${resource}:${op}`] ?? 1 },
+		});
 	});
 
 	it.each(LIST_OPERATIONS.filter(([, op]) => !LIMIT_ONLY.includes(op)))(
@@ -643,6 +737,25 @@ describe('list operations', () => {
 			expect((requests[0].qs as IDataObject).limit).toBe(20);
 		},
 	);
+
+	it('outputs a failed network of Comment Get Many as an item, and throws if all failed', async () => {
+		const failed = { platform: 'instagram', status: 'error', code: 485, message: 'Story expired' };
+		const { items } = await runList(pagination('comments', 'getAll'), [
+			{ status: 'partial', facebook: [{ comment: 'hi' }], errors: [failed] },
+		]);
+		expect(items).toEqual([{ platform: 'facebook', comment: 'hi' }, failed]);
+		await expect(
+			runList(pagination('comments', 'getAll'), [{ status: 'error', errors: [failed] }]),
+		).rejects.toMatchObject({ httpCode: '200' });
+	});
+
+	it('throws a Brand Search Pages error sent with HTTP 200', async () => {
+		await expect(
+			runList(pagination('brand', 'searchPages'), [
+				{ linkedin: { status: 'error', code: 348, message: 'LinkedIn not linked' } },
+			]),
+		).rejects.toMatchObject({ httpCode: '200' });
+	});
 
 	it('never sends a page size to Message Get Many, because on X it switches to the live timeline', async () => {
 		const { requests } = await runList(pagination('message', 'getAll'), [{ messages: [] }], {

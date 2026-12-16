@@ -1,4 +1,4 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
 import { PLATFORM_OPTIONS } from '../shared';
 import { joinKeyedLists, paginateList, returnAllFields } from '../listOutput';
@@ -33,7 +33,8 @@ export const commentsDescription: INodeProperties[] = [
 				name: 'Delete',
 				value: 'delete',
 				action: 'Delete comments',
-				description: 'Delete all comments sent via Ayrshare on a post (by post ID), or a single comment (by comment ID)',
+				description:
+					'Delete all comments sent via Ayrshare on a post (by post ID), or a single comment (by comment ID)',
 				routing: {
 					request: {
 						method: 'DELETE',
@@ -59,7 +60,16 @@ export const commentsDescription: INodeProperties[] = [
 						preSend: [validateRequestPath],
 					},
 					operations: {
-						pagination: paginateList({ results: joinKeyedLists('platform', ['errors']) }),
+						pagination: paginateList({
+							results: joinKeyedLists('platform', ['errors']),
+							// a network that failed, such as an expired Instagram story, is in `errors`
+							errors: (body) =>
+								Array.isArray(body.errors)
+									? (body.errors as IDataObject[]).filter(
+											(error) => typeof error === 'object' && error !== null,
+										)
+									: [],
+						}),
 					},
 				},
 			},
@@ -101,7 +111,8 @@ export const commentsDescription: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'An Ayrshare post ID to delete all comments sent via Ayrshare on that post, or an Ayrshare comment ID to delete a single comment',
+		description:
+			'An Ayrshare post ID to delete all comments sent via Ayrshare on that post, or an Ayrshare comment ID to delete a single comment',
 		displayOptions: {
 			show: {
 				resource: ['comments'],
