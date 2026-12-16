@@ -29,14 +29,34 @@ const SECRET_PATTERNS = [
 	// `Name: value` in a header, such as X-Twitter-OAuth2-Client-Secret
 	new RegExp(`\\b((?:${SECRET_NAMES})\\s*:\\s*)[^\\s,;"']+`, 'gi'),
 	/\b(Authorization\s*:\s*(?:Basic|Bearer)\s+)[^\s,;"']+/gi,
-	// Basic auth: base64 with a digit, `+`, `/` or `=`, or a capital after the first
-	// letter (`dXNlcjpwYXNz`), so "Basic Authentication" stays readable
-	/\bBasic\s+(?=[A-Za-z0-9+/][A-Za-z0-9+/]*[A-Z0-9+/=])[A-Za-z0-9+/]{8,}={0,2}/g,
 	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/g,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,
 	/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
 ];
+
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** True when base64 text decodes to bytes holding a colon, as `user:password` does. */
+function decodesToPair(value: string): boolean {
+	let bits = 0;
+	let count = 0;
+	for (const char of value.replace(/=+$/, '')) {
+		const index = BASE64.indexOf(char);
+		if (index < 0) return false;
+		bits = ((bits << 6) | index) & 0xffff;
+		count += 6;
+		if (count >= 8) {
+			count -= 8;
+			if (((bits >> count) & 0xff) === 0x3a) return true;
+		}
+	}
+	return false;
+}
+
+// A Basic auth value: base64 that decodes to `user:password`. Plain text such as
+// "Basic Authentication" does not decode to a pair, so it stays readable.
+const BASIC_AUTH = /\b(Basic\s+)([A-Za-z0-9+/]{4,}={0,2})(?![\w+/=])/g;
 
 // Keys whose values are never shown, at any depth of an error response: these
 // names and names that end in them, such as `clientSecret` or `access_token`.
@@ -58,7 +78,9 @@ export function redactText(text: string, secrets: string[] = []): string {
 			typeof prefix === 'string' ? `${prefix}${REDACTED}` : REDACTED,
 		);
 	}
-	return result;
+	return result.replace(BASIC_AUTH, (match: string, prefix: string, value: string) =>
+		decodesToPair(value) ? `${prefix}${REDACTED}` : match,
+	);
 }
 
 /** A copy of an error response with credential values removed, for the error's details. */

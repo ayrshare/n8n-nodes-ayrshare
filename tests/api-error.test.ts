@@ -276,6 +276,8 @@ describe('credential values in errors', () => {
 		['{"xClientSecret":"XCS123"}', 'XCS123'],
 		['{"password":"ab\\"cdSUFFIX"}', 'SUFFIX'],
 		['Authentication failed with Basic dXNlcjpwYXNz', 'dXNlcjpwYXNz'],
+		['Rejected Basic ajphajph', 'ajphajph'],
+		['Basic dXNlcjpwYXNzd29yZA== was rejected', 'dXNlcjpwYXNzd29yZA'],
 	])('removes the secret in %s', (input, secret) => {
 		expect(redactText(input)).not.toContain(secret);
 	});
@@ -298,6 +300,15 @@ describe('credential values in errors', () => {
 			'Basic Authentication is not supported',
 		);
 		expect(redactText('{"field":"post"}')).toBe('{"field":"post"}');
+		expect(redactText('Use Basic auth, not Basic Authentication')).toBe(
+			'Use Basic auth, not Basic Authentication',
+		);
+	});
+
+	it('removes a whole JSON secret with an escaped quote and keeps the field next to it', () => {
+		expect(redactText('{"password":"ab\\"cdSUFFIX","platform":"x"}')).toBe(
+			'{"password":"[redacted]","platform":"x"}',
+		);
 	});
 
 	it('keeps lowercase words that only look like a key, such as a file name', () => {
