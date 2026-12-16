@@ -391,6 +391,17 @@ describe('paginateList', () => {
 		expect(sleep).toHaveBeenCalledTimes(3);
 	});
 
+	it('keeps a paused page it read if its reread only gets pause errors', async () => {
+		const paused = new HttpError(429, { code: 444, retryAfterSeconds: 60 });
+		const { items } = await runList(
+			cursorConfig,
+			[{ messages: [{ id: 1 }], partial: true, retryAfterSeconds: 60 }, paused, paused, paused],
+			{ returnAll: true },
+		);
+		expect(items).toEqual([{ id: 1 }]);
+		expect(sleep).toHaveBeenCalledTimes(3);
+	});
+
 	it('waits and sends the same request again when asked to pause before any result', async () => {
 		const paused = new HttpError(429, { code: 444, retryAfterSeconds: 600 });
 		const { items, requests } = await runList(
@@ -747,6 +758,14 @@ describe('list operations', () => {
 		await expect(
 			runList(pagination('comments', 'getAll'), [{ status: 'error', errors: [failed] }]),
 		).rejects.toMatchObject({ httpCode: '200' });
+	});
+
+	it('outputs the failed network of Comment Get Many when the network that worked had no comments', async () => {
+		const failed = { platform: 'instagram', status: 'error', code: 485, message: 'Story expired' };
+		const { items } = await runList(pagination('comments', 'getAll'), [
+			{ status: 'partial', facebook: [], errors: [failed] },
+		]);
+		expect(items).toEqual([failed]);
 	});
 
 	it('throws a Brand Search Pages error sent with HTTP 200', async () => {
