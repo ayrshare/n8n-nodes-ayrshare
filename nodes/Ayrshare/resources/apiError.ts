@@ -9,32 +9,18 @@ import {
 
 const REDACTED = '[redacted]';
 
-// Names of values that are secret, as they appear in URLs, headers and JSON text.
-const SECRET_NAMES =
-	'api[-_]?key|api[-_]?secret|profile[-_]?key|access[-_]?token|refresh[-_]?token|oauth[-_]?token|client[-_]?secret|secret|password';
-
-// Values that look like credentials. Ayrshare API and Profile Keys are four
-// groups of 7 or 8 capital letters or digits; the others are JWTs, bearer
-// tokens, Authorization header values and PEM keys. A matched prefix such as
-// `token=` is kept. The API's own echo is the rejected key of error 102; the
-// rest guard against a network's error text, so they are patterns only.
+// Values that look like credentials. The API echoes a credential in two places,
+// both the request's own key: error 102 ("API Key received in header: <key>")
+// and error 144 (a deleted Profile Key). Those are removed as the credential's
+// values and by the Ayrshare key shape, four groups of 7 or 8 capital letters
+// or digits, which also covers a per-operation Profile Key. JWTs and bearer
+// tokens are cheap extra guards. Nothing else is matched, so the API's own
+// help text, such as error 189's note on PEM files, stays readable.
 const SECRET_PATTERNS = [
-	/(API Key received in header:\s*)\S+/gi,
-	// `name=value` in a URL, or `name="value"` in an OAuth header
-	new RegExp(`\\b((?:${SECRET_NAMES}|token|key)=["']?)[^&\\s"']+`, 'gi'),
-	// `"name": "value"` in JSON text, for names that end in a secret name too (such
-	// as `xClientSecret`); escaped characters in the value are part of it
-	new RegExp(
-		`("[\\w-]*(?:${SECRET_NAMES}|token|authorization)"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*`,
-		'gi',
-	),
-	// `Name: value` in a header, such as X-Twitter-OAuth2-Client-Secret
-	new RegExp(`\\b((?:${SECRET_NAMES})\\s*:\\s*)[^\\s,;"']+`, 'gi'),
-	/\b(Authorization\s*:\s*(?:Basic|Bearer)\s+)[^\s,;"']+/gi,
+	/(API Key received in header:\s*)[^\n]+/gi,
 	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/g,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,
-	/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
 ];
 
 // Keys whose values are never shown, at any depth of an error response: these

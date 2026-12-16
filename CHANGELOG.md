@@ -35,7 +35,7 @@ Initial release: 95 operations across 18 resources.
 
 - A failed request shows the API's message, its `details` and the Ayrshare error code, for every operation
 - A request that fails on several networks lists each network's error
-- API keys, Profile Keys, X keys and secrets, tokens, passwords and private keys are removed from error text
+- API keys, Profile Keys, X keys and secrets, bearer tokens and fields with secret names are removed from error text
 
 ### Credential
 

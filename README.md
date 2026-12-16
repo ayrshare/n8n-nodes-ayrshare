@@ -128,7 +128,7 @@ Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/er
 | 156, 103 | The social network isn't linked to the profile | Link it in the Ayrshare dashboard |
 | 101 | A parameter is missing or wrong | Check the node's fields |
 
-API keys, Profile Keys, X keys and secrets, and values that look like tokens or passwords are removed from the error text, including from the response kept in the error's details. Other fields are kept, and an error can include your post text or other data you sent, so check an error before you share it.
+API keys, Profile Keys, X keys and secrets, bearer tokens and fields with secret names such as `password` are removed from the error text, including from the response kept in the error's details. Other fields are kept, and an error can include your post text or other data you sent, so check an error before you share it.
 
 ## Development
 
