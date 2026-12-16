@@ -468,6 +468,16 @@ describe('message resource', () => {
 		expect(MESSAGE_PLATFORM_OPTIONS.map((o) => o.value)).toEqual(['facebook', 'instagram', 'whatsapp', 'twitter']);
 		expectAlphabetized(MESSAGE_PLATFORM_OPTIONS);
 	});
+	it('Get Many can page with the next cursor and caps Limit at the API maximum of 100', () => {
+		const extra = fieldsFor('message', 'getAll').find((f) => f.name === 'additionalFields')!;
+		const options = extra.options as INodeProperties[];
+		const next = options.find((o) => o.name === 'next')!;
+		expect(next.routing?.send).toMatchObject({ type: 'query', property: 'next' });
+		expect(next.default).toBe('');
+		const limit = options.find((o) => o.name === 'limit')!;
+		expect(limit.typeOptions?.maxValue).toBe(100);
+		expectAlphabetized(options);
+	});
 	it('Update Status sends only the values the API accepts (active or archived)', () => {
 		const status = fieldsFor('message', 'updateStatus').find((f) => f.name === 'status')!;
 		expect((status.options as INodePropertyOptions[]).map((o) => o.value)).toEqual(['active', 'archived']);

@@ -228,6 +228,7 @@ export const messageDescription: INodeProperties[] = [
 				type: 'number',
 				typeOptions: {
 					minValue: 1,
+					maxValue: 100,
 				},
 				default: 50,
 				description: 'Max number of results to return',
@@ -235,6 +236,20 @@ export const messageDescription: INodeProperties[] = [
 					send: {
 						type: 'query',
 						property: 'limit',
+					},
+				},
+			},
+			{
+				displayName: 'Next Page Cursor',
+				name: 'next',
+				type: 'string',
+				default: '',
+				description:
+					"Get the next page. Use meta.pagination.next from the previous response, and keep the same platform and filters. More pages exist while meta.pagination.hasMore is true. Each page holds up to 100 results. On X/Twitter, setting Limit reads X's live timeline instead of stored messages.",
+				routing: {
+					send: {
+						type: 'query',
+						property: 'next',
 					},
 				},
 			},
