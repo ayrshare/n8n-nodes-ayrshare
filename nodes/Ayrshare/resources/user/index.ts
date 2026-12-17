@@ -17,7 +17,8 @@ async function requireUpdateField(
 	const body = requestOptions.body;
 	if (!isPlainObject(body) || Object.keys(body).length === 0) {
 		throw new NodeOperationError(this.getNode(), 'Add at least one field to update', {
-			description: 'Every field in Additional Fields is empty. Nothing was sent.',
+			description:
+				'Update Fields has nothing to send. Add a field, or fill in the ones you added. Nothing was sent.',
 		});
 	}
 	return requestOptions;

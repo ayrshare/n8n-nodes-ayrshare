@@ -339,9 +339,10 @@ describe('list fields added and left empty', () => {
 		).toEqual({ phoneNumbers: { additionalPhones: ['+15550101'] }, labels: ['vip'] });
 		await expect(update({ labels: [''] })).rejects.toThrow('Labels entry 1 is empty');
 		// left with nothing to update, it stops before Google is asked for an empty change
-		await expect(update({ phoneNumbers: { additionalPhones: [[]] }, labels: [[]] })).rejects.toThrow(
-			'Add at least one field to update',
-		);
+		await expect(update({ phoneNumbers: { additionalPhones: [[]] }, labels: [[]] })).rejects.toMatchObject({
+			message: 'Add at least one field to update',
+			description: expect.stringContaining('Update Fields has nothing to send'),
+		});
 		await expect(update({ phoneNumbers: { additionalPhones: [3] } })).rejects.toThrow(
 			'Additional Phones entry 1 is not text',
 		);
