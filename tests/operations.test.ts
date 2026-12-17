@@ -252,6 +252,13 @@ describe('Post Create body', () => {
 				{ platformOptions: '{"randomMediaUrl": true}' },
 			),
 		).rejects.toThrow('Media URLs entry 1 is empty');
+		// so does a named Random Media that an expression left empty
+		await expect(
+			runPost(
+				{ post: 'Hi', platforms: ['facebook'], randomMediaUrl: null, mediaUrls: [''] },
+				{ platformOptions: '{"randomMediaUrl": true}' },
+			),
+		).rejects.toThrow('Media URLs entry 1 is empty');
 	});
 
 	it('sends Media URLs given per network in Platform Options as they are', async () => {
