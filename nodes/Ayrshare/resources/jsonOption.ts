@@ -3,7 +3,8 @@ import { NodeOperationError, type IDataObject, type IExecuteSingleFunctions } fr
 // Keys that would reach an object's prototype if copied by assignment.
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function isPlainObject(value: unknown): value is IDataObject {
+/** True for an object that is not a list or null. */
+export function isPlainObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

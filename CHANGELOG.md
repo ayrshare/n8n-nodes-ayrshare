@@ -6,20 +6,20 @@ Initial release: 107 operations across 23 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent. A Media URLs field added and left empty is not sent, and an entry that is empty or not text stops the post before it is sent
 - **History**: Get, Get by Platform, Get by Social ID, Get Many (date and status filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
 - **Media**: Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize, Search Instagram Audio, Upload, Verify URL
 - **Profile**: Create, Create Link Session, Delete, Generate JWT URL (deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update
-- **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile
-- **Auto-Schedule**: Delete, Get Pending, List, Set
-- **Automation**: Create, Delete, Get, Get Activity, Get Many, Update
+- **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile. The Google Business Profile's Additional Phones and Labels, and the WhatsApp profile's Websites, are cleaned the same way as Post Create's Media URLs
+- **Auto-Schedule**: Delete, Get Pending, List, Set. Set cleans Exclude Dates the same way as Post Create's Media URLs
+- **Automation**: Create, Delete, Get, Get Activity, Get Many, Update, on Instagram and Facebook Pages
 - **Brand**: Get by User, Search Keyword, Search Pages
 - **Generation**: Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate
 - **Hashtag**: Auto Add, Check Banned, Recommend, Search
 - **Link**: Create, Get Analytics, Update
-- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X)
+- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X). Send cleans Media URLs the same way as Post Create
 - **RSS Feed**: Add, Delete, Get Many, Update
 - **Review**: Delete Reply, Get, Get Many, Reply
 - **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post
@@ -39,7 +39,9 @@ Initial release: 107 operations across 23 resources.
 ### Errors
 
 - A failed request shows the API's message, its `details` and the Ayrshare error code, for every operation
-- A request that fails on several networks lists each network's error
+- A request that fails on several networks lists each network's error, and its title is the first network's error with a count of the others
+- With On Error set to Continue, the failed item's `error` holds the details and error code too, not only the title
+- Comment Delete shows why each comment could not be deleted, not only the HTTP status
 - API keys, Profile Keys, X keys and secrets, bearer tokens and fields with secret names are removed from error text
 
 ### Credential

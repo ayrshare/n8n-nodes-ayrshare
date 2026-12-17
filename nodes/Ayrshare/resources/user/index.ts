@@ -1,5 +1,28 @@
-import type { INodeProperties } from 'n8n-workflow';
+import {
+	NodeOperationError,
+	type IExecuteSingleFunctions,
+	type IHttpRequestOptions,
+	type INodeProperties,
+} from 'n8n-workflow';
+import { isPlainObject } from '../jsonOption';
 import { joinKeyedLists, paginateList, returnAllFields } from '../listOutput';
+import { prepareTextLists } from '../textList';
+
+// Sent with nothing to update, /user/gbp asks Google for an empty change, and
+// Google's error reaches the user as a message about update limits.
+async function requireUpdateField(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const body = requestOptions.body;
+	if (!isPlainObject(body) || Object.keys(body).length === 0) {
+		throw new NodeOperationError(this.getNode(), 'Add at least one field to update', {
+			description:
+				'Update Fields has nothing to send. Add a field, or fill in the ones you added. Nothing was sent.',
+		});
+	}
+	return requestOptions;
+}
 
 const showOnlyForUser = {
 	resource: ['user'],
@@ -97,6 +120,15 @@ export const userDescription: INodeProperties[] = [
 						method: 'PATCH',
 						url: '/user/gbp',
 					},
+					send: {
+						preSend: [
+							prepareTextLists({
+								'phoneNumbers.additionalPhones': 'Additional Phones',
+								labels: 'Labels',
+							}),
+							requireUpdateField,
+						],
+					},
 				},
 			},
 			{
@@ -108,6 +140,11 @@ export const userDescription: INodeProperties[] = [
 					request: {
 						method: 'PATCH',
 						url: '/user/whatsapp',
+					},
+					send: {
+						preSend: [
+							prepareTextLists({ websites: 'Websites' }),
+						],
 					},
 				},
 			},

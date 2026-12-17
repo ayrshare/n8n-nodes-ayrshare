@@ -17,7 +17,7 @@ const REDACTED = '[redacted]';
 // tokens are cheap extra guards. Nothing else is matched, so the API's own
 // help text, such as error 189's note on PEM files, stays readable.
 const SECRET_PATTERNS = [
-	/(API Key received in header:\s*)[^\n]+/gi,
+	/(API Key received in header:[ \t]*)[^\n]+/gi,
 	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/g,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,
@@ -111,7 +111,7 @@ function describe(error: IDataObject, prefix?: string): string | undefined {
 /**
  * The errors inside an Ayrshare response, each as one line: the response's own
  * error, the per-platform errors of an `errors` list, and errors keyed by
- * platform or under a list key such as `history`.
+ * platform or under a list key such as `history`, alone or in a list.
  */
 export function collectErrors(body: unknown): string[] {
 	if (!isObject(body)) return [];
@@ -124,7 +124,13 @@ export function collectErrors(body: unknown): string[] {
 		add(describe(error, text(error.platform) ?? text(error.id)));
 	}
 	for (const [key, value] of Object.entries(body)) {
-		if (key === 'errors' || !isApiError(value)) continue;
+		if (key === 'errors') continue;
+		// a list keyed by platform, one entry per item, as Comment Delete sends
+		if (Array.isArray(value)) {
+			for (const error of value) if (isApiError(error)) add(describe(error, key));
+			continue;
+		}
+		if (!isApiError(value)) continue;
 		add(describe(value, key));
 		// a platform's block can list its own errors
 		const inner = Array.isArray(value.errors) ? value.errors : [];
@@ -133,22 +139,36 @@ export function collectErrors(body: unknown): string[] {
 	return [...lines];
 }
 
-/** The message and description of a failed Ayrshare request, without credential values. */
+/**
+ * The message and description of a failed Ayrshare request, without credential
+ * values, and `summary`: all of it as one text, for an error item.
+ */
 export function describeApiError(
 	body: unknown,
 	statusCode: number,
 	secrets: string[] = [],
-): { message: string; description: string } {
+): { message: string; description: string; summary: string } {
 	// remove secrets first, so secret-named fields never reach the text and a
 	// plain-text body is cut only after its secrets are gone
 	const clean = redactBody(body, secrets);
 	const own = isObject(clean) ? clean : undefined;
 	const nested = collectErrors(clean);
-	let message = text(own?.message) ?? (nested.length === 1 ? nested[0] : undefined);
+	let message = text(own?.message);
+	// with several errors and no message of the response's own, the first error
+	// is the title and the description lists them all
+	let titleIsListed = false;
+	if (message === undefined && nested.length) {
+		const more = nested.length - 1;
+		titleIsListed = more > 0;
+		message = more
+			? `${nested[0]} (and ${more} more ${more === 1 ? 'error' : 'errors'})`
+			: nested[0];
+	}
 	if (message === undefined && typeof clean === 'string' && clean.trim() && !/^\s*</.test(clean)) {
 		message = clean.trim().slice(0, 300);
 	}
-	message ??= `The Ayrshare API returned HTTP ${statusCode}`;
+	const fallback = `The Ayrshare API returned HTTP ${statusCode}`;
+	message ??= fallback;
 
 	const lines: string[] = [];
 	const details = detailsOf(own);
@@ -157,9 +177,15 @@ export function describeApiError(
 	const code = own?.code !== undefined ? `Ayrshare error code ${text(own.code)}, ` : '';
 	lines.push(`${code}HTTP ${statusCode}`);
 
+	// the title, unless the lines already hold it, then the lines, without
+	// repeating the status that the fallback title already gives
+	const summary = titleIsListed ? [...lines] : [message, ...lines];
+	if (message === fallback && summary[summary.length - 1] === `HTTP ${statusCode}`) summary.pop();
+
 	return {
 		message: redactText(message, secrets),
 		description: redactText(lines.join('\n'), secrets),
+		summary: redactText(summary.join('\n'), secrets),
 	};
 }
 
@@ -180,24 +206,48 @@ async function credentialSecrets(context: IExecuteSingleFunctions): Promise<stri
 	}
 }
 
-/** Builds the node error for a failed Ayrshare request. */
+/** Whether the node is set to continue on fail. False if n8n can't say. */
+function continuesOnFail(context: IExecuteSingleFunctions): boolean {
+	try {
+		return context.continueOnFail();
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Builds the node error for a failed Ayrshare request.
+ *
+ * With "Continue On Fail" on, n8n outputs a failed item as
+ * `{ "error": <error message> }` and drops the description, so the message is
+ * then the whole summary: title, details, per-network errors and error code.
+ * When the node stops on the error, the message stays the short title, and the
+ * rest shows as the description under it.
+ */
 export async function apiError(
 	context: IExecuteSingleFunctions,
 	body: unknown,
 	statusCode: number,
 ): Promise<NodeApiError> {
 	const secrets = await credentialSecrets(context);
-	const { message, description } = describeApiError(body, statusCode, secrets);
+	const described = describeApiError(body, statusCode, secrets);
+	const { description } = described;
+	const message = continuesOnFail(context) ? described.summary : described.message;
 	const response = isObject(body)
 		? body
 		: typeof body === 'string'
 			? { message: body }
 			: { body: body ?? null };
-	return new NodeApiError(context.getNode(), redactBody(response, secrets) as JsonObject, {
+	const error = new NodeApiError(context.getNode(), redactBody(response, secrets) as JsonObject, {
 		message,
 		description,
 		httpCode: String(statusCode),
 	});
+	// NodeApiError swaps a message that contains a Node.js error code anywhere,
+	// such as ETIMEDOUT in a media download error or EEXIST in "preexisting",
+	// for its own general text, so the API's text is set again
+	error.message = message;
+	return error;
 }
 
 /**

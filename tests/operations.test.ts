@@ -10,6 +10,7 @@ import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import { preparePostBody } from '../nodes/Ayrshare/resources/post/preparePost';
 import { mergeObjects, parseJsonObject } from '../nodes/Ayrshare/resources/jsonOption';
 import { validateRequestPath } from '../nodes/Ayrshare/resources/requestPath';
+import { cleanTextList } from '../nodes/Ayrshare/resources/textList';
 
 type Routed = INodePropertyOptions & {
 	routing?: {
@@ -41,6 +42,14 @@ function context(parameters: IDataObject = {}): IExecuteSingleFunctions {
 		getNode: () => ({ name: 'Ayrshare', type: 'n8n-nodes-ayrshare.ayrshare', typeVersion: 1 }),
 		getNodeParameter: (name: string, fallback?: unknown) => parameters[name] ?? fallback,
 	} as unknown as IExecuteSingleFunctions;
+}
+
+// runs an operation's preSend steps on a request with this body
+async function runPreSend(resource: string, op: string, body: IDataObject, url = '/') {
+	const preSend = operation(resource, op).routing?.send?.preSend as PreSend[];
+	let options = { url, method: 'POST', body } as IHttpRequestOptions;
+	for (const step of preSend) options = await step.call(context(), options);
+	return options.body as IDataObject;
 }
 
 const runPost = (body: IDataObject, additionalFields: IDataObject = {}) =>
@@ -195,6 +204,169 @@ describe('Post Create body', () => {
 
 	it("doesn't check YouTube or Reddit fields when those networks aren't selected", async () => {
 		await expect(runPost({ post: 'Hi', platforms: ['facebook', 'linkedin'] })).resolves.toBeTruthy();
+	});
+
+	// n8n saves Media URLs added and left empty as [[]] (one entry holding the
+	// field's default), and the API rejects any empty list with error 164
+	it('leaves out Media URLs that were added but left empty', async () => {
+		for (const mediaUrls of [[[]], [], [[], []], undefined]) {
+			const result = await runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls });
+			expect(result.body, JSON.stringify(mediaUrls)).toEqual({ post: 'Hi', platforms: ['facebook'] });
+		}
+	});
+
+	// usually an expression that found no URL: posting without it would drop the media
+	it('stops the post when a Media URLs entry is empty or not text', async () => {
+		for (const [mediaUrls, problem] of [
+			[[''], 'Media URLs entry 1 is empty'],
+			[['https://example.com/a.png', '  '], 'Media URLs entry 2 is empty'],
+			// counted as n8n shows the entries, so an untouched empty one still counts
+			[[[], ''], 'Media URLs entry 2 is empty'],
+			[[['https://example.com/a.png', '']], 'Media URLs entry 1 is empty'],
+			['', 'Media URLs entry 1 is empty'],
+			[null, 'Media URLs entry 1 is not text'],
+			[[3], 'Media URLs entry 1 is not text'],
+			[[{ url: 'https://example.com/a.png' }], 'Media URLs entry 1 is not text'],
+		] as const) {
+			await expect(
+				runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls: mediaUrls as IDataObject['mediaUrls'] }),
+				JSON.stringify(mediaUrls),
+			).rejects.toThrow(problem);
+		}
+	});
+
+	it('names Platform Options when its mediaUrls has an empty or non-text entry', async () => {
+		for (const [mediaUrls, problem] of [
+			[[''], 'Platform Options (JSON) mediaUrls entry 1 is empty'],
+			[null, 'Platform Options (JSON) mediaUrls entry 1 is not text'],
+		] as const) {
+			await expect(
+				runPost({ post: 'Hi', platforms: ['facebook'] }, { platformOptions: JSON.stringify({ mediaUrls }) }),
+			).rejects.toThrow(problem);
+		}
+	});
+
+	it('drops Media URLs when Random Media is on, as the field says', async () => {
+		const result = await runPost({ post: 'Hi', platforms: ['facebook'], randomMediaUrl: true, mediaUrls: [''] });
+		expect(result.body).toEqual({ post: 'Hi', platforms: ['facebook'], randomMediaUrl: true });
+		const fromJson = await runPost(
+			{ post: 'Hi', platforms: ['facebook'], mediaUrls: [''] },
+			{ platformOptions: '{"randomMediaUrl": true, "mediaUrls": [""]}' },
+		);
+		expect(fromJson.body).toEqual({ post: 'Hi', platforms: ['facebook'], randomMediaUrl: true });
+		// a named Random Media turned off wins over the JSON's
+		await expect(
+			runPost(
+				{ post: 'Hi', platforms: ['facebook'], randomMediaUrl: false, mediaUrls: [''] },
+				{ platformOptions: '{"randomMediaUrl": true}' },
+			),
+		).rejects.toThrow('Media URLs entry 1 is empty');
+		// so does a named Random Media that an expression left empty
+		await expect(
+			runPost(
+				{ post: 'Hi', platforms: ['facebook'], randomMediaUrl: null, mediaUrls: [''] },
+				{ platformOptions: '{"randomMediaUrl": true}' },
+			),
+		).rejects.toThrow('Media URLs entry 1 is empty');
+	});
+
+	it('sends Media URLs given per network in Platform Options as they are', async () => {
+		const perNetwork = { default: ['https://example.com/a.png'], instagram: ['https://example.com/b.png'] };
+		const result = await runPost(
+			{ post: 'Hi', platforms: ['facebook'] },
+			{ platformOptions: JSON.stringify({ mediaUrls: perNetwork }) },
+		);
+		expect((result.body as IDataObject).mediaUrls).toEqual(perNetwork);
+	});
+
+	it('sends only the Media URLs that are filled in, trimmed', async () => {
+		const result = await runPost({
+			post: 'Hi',
+			platforms: ['facebook'],
+			mediaUrls: [[], ' https://example.com/a.png ', ['https://example.com/b.png']],
+		});
+		expect((result.body as IDataObject).mediaUrls).toEqual([
+			'https://example.com/a.png',
+			'https://example.com/b.png',
+		]);
+		const single = await runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls: ' https://example.com/a.png ' });
+		expect((single.body as IDataObject).mediaUrls).toEqual(['https://example.com/a.png']);
+	});
+
+	it('keeps Media URLs from Platform Options when the Media URLs field is empty', async () => {
+		const result = await runPost(
+			{ post: 'Hi', platforms: ['facebook'], mediaUrls: [[]] },
+			{ platformOptions: '{"mediaUrls": ["https://example.com/a.png"]}' },
+		);
+		expect((result.body as IDataObject).mediaUrls).toEqual(['https://example.com/a.png']);
+		const empty = await runPost({ post: 'Hi', platforms: ['facebook'] }, { platformOptions: '{"mediaUrls": []}' });
+		expect(empty.body).toEqual({ post: 'Hi', platforms: ['facebook'] });
+	});
+});
+
+describe('Message Send media', () => {
+	it('cleans Media URLs before the message is sent', async () => {
+		const send = (mediaUrls: unknown) =>
+			runPreSend('message', 'send', { message: 'Hi', recipientId: '1', mediaUrls }, '/messages/facebook');
+		expect(await send([[]])).toEqual({ message: 'Hi', recipientId: '1' });
+		expect((await send([' https://example.com/a.png '])).mediaUrls).toEqual(['https://example.com/a.png']);
+		await expect(send([''])).rejects.toThrow('Media URLs entry 1 is empty');
+		// /messages takes a list only, so an object is stopped too
+		await expect(send({ facebook: ['https://example.com/a.png'] })).rejects.toThrow('Media URLs entry 1 is not text');
+	});
+});
+
+describe('list fields added and left empty', () => {
+	it('Auto-Schedule Set leaves out an empty Exclude Dates and stops on an empty entry', async () => {
+		const set = (excludeDates: unknown) =>
+			runPreSend('autoSchedule', 'set', { schedule: ['13:05Z'], excludeDates });
+		expect(await set([[]])).toEqual({ schedule: ['13:05Z'] });
+		expect((await set([' 2026-12-25 '])).excludeDates).toEqual(['2026-12-25']);
+		await expect(set(['2026-12-25', ''])).rejects.toThrow('Exclude Dates entry 2 is empty');
+	});
+
+	it('Update Google Business Profile leaves out empty phones and labels, and the emptied phone numbers', async () => {
+		const update = (body: IDataObject) => runPreSend('user', 'updateGoogleBusinessProfile', body);
+		expect(
+			await update({ title: 'Cafe', phoneNumbers: { additionalPhones: [[]] }, labels: [[]] }),
+		).toEqual({ title: 'Cafe' });
+		// the primary phone is kept
+		expect(
+			await update({ phoneNumbers: { primaryPhone: '+15550100', additionalPhones: [[]] } }),
+		).toEqual({ phoneNumbers: { primaryPhone: '+15550100' } });
+		expect(
+			await update({ phoneNumbers: { additionalPhones: [' +15550101 '] }, labels: ['vip'] }),
+		).toEqual({ phoneNumbers: { additionalPhones: ['+15550101'] }, labels: ['vip'] });
+		await expect(update({ labels: [''] })).rejects.toThrow('Labels entry 1 is empty');
+		// left with nothing to update, it stops before Google is asked for an empty change
+		await expect(update({ phoneNumbers: { additionalPhones: [[]] }, labels: [[]] })).rejects.toMatchObject({
+			message: 'Add at least one field to update',
+			description: expect.stringContaining('Update Fields has nothing to send'),
+		});
+		await expect(update({ phoneNumbers: { additionalPhones: [3] } })).rejects.toThrow(
+			'Additional Phones entry 1 is not text',
+		);
+	});
+
+	it('Update WhatsApp Profile leaves out empty Websites and stops on an entry that is not text', async () => {
+		const update = (websites: unknown) => runPreSend('user', 'updateWhatsAppProfile', { about: 'Hi', websites });
+		expect(await update([[]])).toEqual({ about: 'Hi' });
+		expect((await update(['https://example.com'])).websites).toEqual(['https://example.com']);
+		await expect(update([{ url: 'https://example.com' }])).rejects.toThrow('Websites entry 1 is not text');
+	});
+
+	it('leaves a nested field alone when its parent is missing or not an object', () => {
+		for (const body of [{ phoneNumbers: 'x' }, {}] as IDataObject[]) {
+			const before = structuredClone(body);
+			cleanTextList(context(), body, 'phoneNumbers.additionalPhones', { source: 'Additional Phones' });
+			expect(body).toEqual(before);
+		}
+	});
+
+	it('removes each object a deeper empty list leaves empty, and keeps the rest', () => {
+		const body: IDataObject = { a: { b: { c: [[]] }, keep: 1 } };
+		cleanTextList(context(), body, 'a.b.c', { source: 'C' });
+		expect(body).toEqual({ a: { keep: 1 } });
 	});
 });
 
