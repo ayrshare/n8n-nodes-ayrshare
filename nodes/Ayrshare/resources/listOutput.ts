@@ -282,7 +282,7 @@ export function returnAllFields(resource: string, operations: string[]): INodePr
 }
 
 /**
- * Limit alone, for search operations that make one request: their API returns one
+ * Limit alone, for operations that make one request: their API returns one
  * capped page, or has a daily call limit that paging would use up.
  */
 export function limitField(

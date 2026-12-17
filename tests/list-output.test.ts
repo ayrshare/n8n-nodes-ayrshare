@@ -609,6 +609,65 @@ const SPLITS: Array<[string, string, unknown, IDataObject[]]> = [
 	],
 	['post', 'getRedditFlair', { flairs: [{ id: 'f' }] }, [{ id: 'f' }]],
 	['post', 'getYouTubeCategories', { region: 'US', categories: [{ id: '1' }] }, [{ id: '1' }]],
+	[
+		'ad',
+		'getAccounts',
+		{ status: 'success', adAccounts: [{ id: 'act_1' }], meta: { pagination: { hasMore: false } } },
+		[{ id: 'act_1' }],
+	],
+	[
+		'ad',
+		'getAccounts',
+		{
+			status: 'success',
+			adAccounts: [{ id: '1' }],
+			unavailableAccounts: [{ id: '2', reason: 'notEnabled' }],
+		},
+		[{ id: '1' }, { unavailable: true, id: '2', reason: 'notEnabled' }],
+	],
+	['ad', 'getAds', { status: 'success', ads: [{ adId: 'a' }], count: 1 }, [{ adId: 'a' }]],
+	[
+		'ad',
+		'getCampaigns',
+		{ status: 'success', campaigns: [{ id: 'c' }], meta: { pagination: { hasMore: false } } },
+		[{ id: 'c' }],
+	],
+	[
+		'ad',
+		'getHistory',
+		{ status: 'success', history: [{ date: '2026-12-01' }], dateRange: {}, metrics: {} },
+		[{ date: '2026-12-01' }],
+	],
+	[
+		'ad',
+		'getInsights',
+		{ status: 'success', level: 'ad', insights: [{ adId: 'a' }], count: 1 },
+		[{ adId: 'a' }],
+	],
+	['adAudience', 'getAll', { status: 'success', audiences: [{ id: 'u' }] }, [{ id: 'u' }]],
+	['adDelegation', 'getAll', { status: 'success', delegations: [{ id: 'd' }] }, [{ id: 'd' }]],
+	[
+		'adTargeting',
+		'getDsaRecommendations',
+		{ status: 'success', dsaRecommendations: ['Acme'], count: 1 },
+		[{ value: 'Acme' }],
+	],
+	['adTargeting', 'searchCities', { status: 'success', cities: [{ key: '1' }] }, [{ key: '1' }]],
+	['adTargeting', 'searchCities', { status: 'success', results: [{ id: '2' }] }, [{ id: '2' }]],
+	[
+		'adTargeting',
+		'searchInterests',
+		{ status: 'success', interests: [{ id: 'i' }] },
+		[{ id: 'i' }],
+	],
+	['adTargeting', 'searchInterests', { status: 'success', results: [{ id: 'r' }] }, [{ id: 'r' }]],
+	[
+		'adTargeting',
+		'searchRegions',
+		{ status: 'success', regions: [{ key: 'CA' }] },
+		[{ key: 'CA' }],
+	],
+	['adTargeting', 'searchRegions', { status: 'success', results: [{ id: 'CA' }] }, [{ id: 'CA' }]],
 ];
 
 // [resource, operation, a response with no results]
@@ -630,12 +689,42 @@ const EMPTY: Array<[string, string, unknown]> = [
 	['review', 'getAll', { gmb: [] }],
 	['feed', 'getAll', { status: 'success' }],
 	['hashtag', 'recommend', { keyword: 'k' }],
+	['ad', 'getAccounts', { status: 'success', adAccounts: [], count: 0 }],
+	['ad', 'getAds', { status: 'success', ads: [], count: 0 }],
+	[
+		'ad',
+		'getCampaigns',
+		{ status: 'success', campaigns: [], meta: { pagination: { hasMore: false } } },
+	],
+	[
+		'ad',
+		'getHistory',
+		{
+			status: 'success',
+			history: [],
+			warnings: [{ action: 'history', status: 'error', code: 401, message: 'No ads' }],
+		},
+	],
+	['ad', 'getInsights', { status: 'success', insights: [], count: 0 }],
+	['adAudience', 'getAll', { status: 'success', audiences: [] }],
+	['adDelegation', 'getAll', { delegations: [], meta: { pagination: { hasMore: false } } }],
+	['adTargeting', 'getDsaRecommendations', { status: 'success', dsaRecommendations: [] }],
+	['adTargeting', 'searchCities', { status: 'success', cities: [] }],
+	['adTargeting', 'searchInterests', { status: 'success', results: [] }],
+	['adTargeting', 'searchRegions', { status: 'success', regions: [] }],
 ];
 
 // Brand Search Keyword takes 10 to 100 tweets
 
-// search operations whose API returns one capped page: Limit only, no Return All
-const LIMIT_ONLY = ['searchInstagramAudio', 'searchKeyword'];
+// operations whose API returns one capped page: Limit only, no Return All
+const LIMIT_ONLY = [
+	'media:searchInstagramAudio',
+	'brand:searchKeyword',
+	'ad:getAds',
+	'ad:getHistory',
+	'adTargeting:searchCities',
+	'adTargeting:searchRegions',
+];
 
 const LIST_OPERATIONS = [...new Set(SPLITS.map(([resource, op]) => `${resource}:${op}`))].map(
 	(key) => key.split(':') as [string, string],
@@ -665,7 +754,7 @@ describe('list operations', () => {
 		});
 	});
 
-	it.each(LIST_OPERATIONS.filter(([, op]) => !LIMIT_ONLY.includes(op)))(
+	it.each(LIST_OPERATIONS.filter((l) => !LIMIT_ONLY.includes(l.join(':'))))(
 		'%s %s offers Return All, with Limit shown only when it is off',
 		(resource, op) => {
 			const fields = shownFields(resource, op);
@@ -697,6 +786,12 @@ describe('list operations', () => {
 		['message', 'getAll', 'messages', 'next', 'meta'],
 		['automation', 'getActivity', 'activity', 'next', 'meta'],
 		['profiles', 'getAll', 'profiles', 'cursor', 'pagination'],
+		['ad', 'getAccounts', 'adAccounts', 'next', 'meta'],
+		['ad', 'getCampaigns', 'campaigns', 'next', 'meta'],
+		['ad', 'getInsights', 'insights', 'next', 'meta'],
+		['adAudience', 'getAll', 'audiences', 'next', 'meta'],
+		['adDelegation', 'getAll', 'delegations', 'next', 'meta'],
+		['adTargeting', 'searchInterests', 'interests', 'next', 'meta'],
 	])('%s %s follows its cursor with Return All', async (resource, op, key, param, shape) => {
 		const page = (ids: number[], next?: string) => {
 			const more = {
@@ -726,6 +821,8 @@ describe('list operations', () => {
 		['history', 'getByPlatform', 100],
 		['profiles', 'getAll', 5000],
 		['automation', 'getActivity', 100],
+		['ad', 'getCampaigns', 100],
+		['adDelegation', 'getAll', 500],
 	])(
 		'%s %s asks for the largest page with Return All, and for Limit otherwise',
 		async (resource, op, max) => {
@@ -747,19 +844,27 @@ describe('list operations', () => {
 	});
 
 	it.each([
-		['media', 'searchInstagramAudio'],
-		['brand', 'searchKeyword'],
+		['media', 'searchInstagramAudio', 100],
+		['brand', 'searchKeyword', 100],
+		['ad', 'getAds', 300],
+		['ad', 'getHistory', 300],
+		['adTargeting', 'searchCities', 100],
+		['adTargeting', 'searchRegions', 100],
 	])(
-		'%s %s sends Limit as the page size, up to 100, and makes one request',
-		async (resource, op) => {
+		'%s %s sends Limit as the page size, up to %i, and makes one request',
+		async (resource, op, max) => {
 			const limit = shownFields(resource, op).find((f) => f.name === 'limit')!;
-			expect(limit.typeOptions?.maxValue).toBe(100);
+			expect(limit.typeOptions?.maxValue).toBe(max);
 			expect(shownFields(resource, op).find((f) => f.name === 'returnAll')).toBeUndefined();
 			const { requests } = await runList(
 				pagination(resource, op),
 				() => ({
 					audio: [{ id: 1 }],
 					tweets: [{ id: 1 }],
+					ads: [{ id: 1 }],
+					history: [{ id: 1 }],
+					cities: [{ id: 1 }],
+					regions: [{ id: 1 }],
 					meta: { pagination: { hasMore: true, next: 'n' } },
 				}),
 				{ limit: 20 },

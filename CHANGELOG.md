@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Initial release: 95 operations across 18 resources.
+Initial release: 107 operations across 23 resources.
 
 ### Resources
 
@@ -24,11 +24,16 @@ Initial release: 95 operations across 18 resources.
 - **Review**: Delete Reply, Get, Get Many, Reply
 - **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post
 - **Webhook**: Get History, List, Register, Rotate Signing Secret, Unregister
+- **Ad**: Get Ad Accounts, Get Ad History, Get Boosted Ads, Get Campaigns, Get Insights (Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok, YouTube)
+- **Ad Audience**: Get Many
+- **Ad Delegation**: Get Many
+- **Ad Targeting**: Get DSA Recommendations, Search Cities, Search Interests, Search Regions
+- **Google Ads Campaign**: Get
 
 ### Lists
 
 - List operations output one item per result, and an empty list outputs no items and no error
-- Return All and Limit on every list operation. Return All follows the API's page cursor on History Get by Platform, Message Get Many, Automation Get Activity and Profile Get Many. It waits when Facebook or Instagram asks for a pause
+- Return All and Limit on list operations. Searches and Ads lists that return one capped page take Limit only. Return All follows the API's page cursor on History Get by Platform, Message Get Many, Automation Get Activity, Profile Get Many and the Ads lists that page. It waits when Facebook or Instagram asks for a pause
 - Comment Get Many joins every network's comments into one list, with a `platform` field on each. A network that failed is output as an error item
 
 ### Errors
@@ -52,3 +57,4 @@ Initial release: 95 operations across 18 resources.
 ### Safety
 
 - IDs placed in a request path are trimmed and URL-encoded. An empty, `.` or `..` ID is rejected before the request is sent, so it can't reach another endpoint
+- The Ads operations only read data. None of them boost, create or change an ad, so none spend money

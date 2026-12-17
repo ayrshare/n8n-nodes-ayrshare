@@ -18,7 +18,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 ## Operations
 
-95 operations across 18 resources:
+107 operations across 23 resources:
 
 | Resource | Operations |
 |---|---|
@@ -40,6 +40,13 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Review** | Delete Reply, Get, Get Many, Reply (Facebook Pages / Google Business Profile) |
 | **Validation** | Check Post Length, Check Subreddit, Moderate Content, Validate Post |
 | **Webhook** | Get History, List, Register, Rotate Signing Secret, Unregister |
+| **Ad** | Get Ad Accounts, Get Ad History, Get Boosted Ads, Get Campaigns (Facebook/Instagram), Get Insights |
+| **Ad Audience** | Get Many |
+| **Ad Delegation** | Get Many (boost delegations) |
+| **Ad Targeting** | Get DSA Recommendations (Facebook/Instagram), Search Cities, Search Interests, Search Regions |
+| **Google Ads Campaign** | Get |
+
+**Ads:** the five Ads resources only read data. None of them boost a post, create a campaign or change an ad, so none of them spend money. Every operation that works on several networks has a **Network** field listing the ones its endpoint supports: Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok or YouTube. Ad Delegation → Get Many and Google Ads Campaign → Get have no Network field. The Ads API needs a Launch, Business or Enterprise plan. Run **Ad Delegation → Get Many** with a credential that has no Profile Key.
 
 Anything not covered by an operation can be called with the same stored credential via
 n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*). By default the
@@ -95,10 +102,13 @@ For AI-agent workflows (drafting, validating, and publishing with an LLM in the 
 
 Operations that return a list, such as Get Many, List, Get Activity and the search operations, output one n8n item per result. An empty list outputs no items and no error. Turn on the node's **Always Output Data** setting if the next step must run anyway.
 
-Turn on **Return All** to get every result. On History → Get by Platform, Message → Get Many, Automation → Get Activity and Profile → Get Many the node follows the API's page cursor and sends one request per page. If Facebook or Instagram asks for a pause of up to a minute, the node waits the time it is given and goes on. For a longer pause, or after 3 minutes of waiting in one run, it returns the results read so far. With Return All off, **Limit** sets the most results to return.
+Turn on **Return All** to get every result. On History → Get by Platform, Message → Get Many, Automation → Get Activity, Profile → Get Many, Ad Audience → Get Many, Ad Delegation → Get Many, and Ad → Get Ad Accounts, Get Campaigns and Get Insights, the node follows the API's page cursor where the network has one and sends one request per page. Ad Targeting → Search Interests does the same on Facebook and Instagram. If Facebook or Instagram asks for a pause of up to a minute, the node waits the time it is given and goes on. For a longer pause, or after 3 minutes of waiting in one run, it returns the results read so far. With Return All off, **Limit** sets the most results to return.
 
 - History → Get Many has no page cursor, so Return All asks for the API's maximum of 1,000 posts. Without **Last Days** or a date range, it returns the newest posts of any age. With a Limit over 25 the API can return results up to a minute old, so set Limit to 25 or less to see a post made seconds ago.
 - Media → Search Instagram Audio and Brand → Search Keyword take only Limit, up to 100, and make one request.
+- Ad → Get Boosted Ads and Get Ad History take only Limit, up to 300, and Ad Targeting → Search Cities and Search Regions take only Limit, up to 100. Each makes one request, since the API returns one page with no cursor.
+- Ad → Get Ad Accounts on Google and YouTube outputs the accounts it can't use too, with `unavailable: true` and the reason.
+- Ad Targeting → Search Interests on TikTok asks for the API's maximum of 100 interests in one request. Reddit and Snapchat return one page, so Return All makes one request there.
 - Comment → Get Many joins the comments of every network into one list and adds a `platform` field to each. A network that failed, such as an expired Instagram story, is output as an item with `status: "error"` and its `platform`. Limit counts comments only, so a failed network is always output. If every network failed, the node throws the error. Likewise, User → Get Lookups items get `platform`, Webhook → Get History items get `action`, and Auto-Schedule → List items get the schedule's `title`.
 - Webhook → List outputs one item with the profile's webhook URLs, or one item per webhook with **All Webhooks** on.
 - Summary fields of the response, such as `count`, `lastUpdated` and a review's `averageRating`, aren't output. For the raw response, call the endpoint with n8n's HTTP Request node and the Ayrshare credential.
@@ -178,4 +188,4 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.0**: initial release. 95 operations across 18 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
+- **0.1.0**: initial release. 107 operations across 23 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
