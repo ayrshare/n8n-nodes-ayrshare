@@ -160,7 +160,9 @@ export function describeApiError(
 	if (message === undefined && nested.length) {
 		const more = nested.length - 1;
 		titleIsListed = more > 0;
-		message = more ? `${nested[0]} (and ${more} more ${more === 1 ? 'error' : 'errors'})` : nested[0];
+		message = more
+			? `${nested[0]} (and ${more} more ${more === 1 ? 'error' : 'errors'})`
+			: nested[0];
 	}
 	if (message === undefined && typeof clean === 'string' && clean.trim() && !/^\s*</.test(clean)) {
 		message = clean.trim().slice(0, 300);

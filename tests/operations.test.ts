@@ -211,6 +211,9 @@ describe('Post Create body', () => {
 		for (const [mediaUrls, problem] of [
 			[[''], 'Media URL 1 is empty'],
 			[['https://example.com/a.png', '  '], 'Media URL 2 is empty'],
+			// counted as n8n shows the entries, so an untouched empty one still counts
+			[[[], ''], 'Media URL 2 is empty'],
+			[[['https://example.com/a.png', '']], 'Media URL 1 is empty'],
 			['', 'Media URL 1 is empty'],
 			[null, 'Media URL 1 is not text'],
 			[[3], 'Media URL 1 is not text'],

@@ -28,17 +28,21 @@ export function cleanMediaUrls(context: IExecuteSingleFunctions, body: IDataObje
 	}
 	if (typeof value === 'object' && value !== null && !Array.isArray(value)) return;
 
-	const entries: unknown[] = Array.isArray(value) ? value.flat(Infinity) : [value];
-	const urls = entries.map((entry, index) => {
-		const url = typeof entry === 'string' ? entry.trim() : '';
-		if (!url) {
-			const problem = typeof entry === 'string' ? 'is empty' : 'is not text';
-			throw new NodeOperationError(context.getNode(), `Media URL ${index + 1} ${problem}`, {
-				description:
-					'Remove that entry from Media URLs, or check the expression that sets it. Nothing was sent.',
-			});
+	const urls: string[] = [];
+	// numbered as the field shows its entries, before a list inside one is flattened
+	(Array.isArray(value) ? value : [value]).forEach((entry: unknown, index) => {
+		const values: unknown[] = Array.isArray(entry) ? entry.flat(Infinity) : [entry];
+		for (const item of values) {
+			const url = typeof item === 'string' ? item.trim() : '';
+			if (!url) {
+				const problem = typeof item === 'string' ? 'is empty' : 'is not text';
+				throw new NodeOperationError(context.getNode(), `Media URL ${index + 1} ${problem}`, {
+					description:
+						'Remove that entry from Media URLs, or check the expression that sets it. Nothing was sent.',
+				});
+			}
+			urls.push(url);
 		}
-		return url;
 	});
 	if (urls.length) body.mediaUrls = urls;
 	else delete body.mediaUrls;

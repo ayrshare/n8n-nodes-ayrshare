@@ -11,7 +11,6 @@ function text(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-
 /**
  * Builds the Post Create body. Platform Options (JSON) is merged in under the
  * named fields, so a named field wins over the same key in the JSON. YouTube

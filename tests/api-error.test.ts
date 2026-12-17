@@ -301,13 +301,17 @@ describe('Continue On Fail', () => {
 		expect(error.message).toBe(
 			'Unable to boost post\nNo TikTok ad account is connected.\nAyrshare error code 405, HTTP 400',
 		);
-		expect(error.description).toBe('No TikTok ad account is connected.\nAyrshare error code 405, HTTP 400');
+		expect(error.description).toBe(
+			'No TikTok ad account is connected.\nAyrshare error code 405, HTTP 400',
+		);
 	});
 
 	it('keeps the usual title when Continue On Fail is off', async () => {
 		const error = await thrown(boost, 400);
 		expect(error.message).toBe('Unable to boost post');
-		expect(error.description).toBe('No TikTok ad account is connected.\nAyrshare error code 405, HTTP 400');
+		expect(error.description).toBe(
+			'No TikTok ad account is connected.\nAyrshare error code 405, HTTP 400',
+		);
 	});
 
 	it('lists every error once when there are several', async () => {
@@ -328,7 +332,9 @@ describe('Continue On Fail', () => {
 	});
 
 	it("doesn't add a bare status line under the general title", async () => {
-		expect((await thrown('<html>502</html>', 502, true)).message).toBe('The Ayrshare API returned HTTP 502');
+		expect((await thrown('<html>502</html>', 502, true)).message).toBe(
+			'The Ayrshare API returned HTTP 502',
+		);
 		expect((await thrown({ status: 'error', code: 101 }, 400, true)).message).toBe(
 			'The Ayrshare API returned HTTP 400\nAyrshare error code 101, HTTP 400',
 		);
@@ -346,19 +352,29 @@ describe('Continue On Fail', () => {
 		);
 		const duplicate = {
 			status: 'error',
-			errors: ['x', 'bluesky'].map((platform) => ({ platform, code: 137, message: 'Duplicate of a preexisting post' })),
+			errors: ['x', 'bluesky'].map((platform) => ({
+				platform,
+				code: 137,
+				message: 'Duplicate of a preexisting post',
+			})),
 		};
 		expect((await thrown(duplicate, 400)).message).toBe(
 			'x: Duplicate of a preexisting post. (code 137) (and 1 more error)',
 		);
-		expect((await thrown({ status: 'error', message: 'getaddrinfo ENOTFOUND cdn.example.com' }, 400)).message).toBe(
-			'getaddrinfo ENOTFOUND cdn.example.com',
-		);
+		expect(
+			(await thrown({ status: 'error', message: 'getaddrinfo ENOTFOUND cdn.example.com' }, 400))
+				.message,
+		).toBe('getaddrinfo ENOTFOUND cdn.example.com');
 	});
 
 	it('keeps credential values out of the message', async () => {
 		const error = await thrown(
-			{ status: 'error', code: 102, message: 'Bad key', details: `API Key received in header: ${API_KEY}` },
+			{
+				status: 'error',
+				code: 102,
+				message: 'Bad key',
+				details: `API Key received in header: ${API_KEY}`,
+			},
 			403,
 			true,
 		);
@@ -375,7 +391,9 @@ describe('Continue On Fail', () => {
 				throw new Error('not available');
 			},
 		} as unknown as IExecuteSingleFunctions;
-		const error = (await throwOnApiError.call(bare, [], response).catch((e: unknown) => e)) as Error;
+		const error = (await throwOnApiError
+			.call(bare, [], response)
+			.catch((e: unknown) => e)) as Error;
 		expect(error.message).toBe('Unable to boost post');
 	});
 });
