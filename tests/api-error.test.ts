@@ -157,6 +157,38 @@ describe('throwOnApiError', () => {
 		expect(history.message).toBe('history: History not found. (code 221)');
 	});
 
+	it('shows each error of a list keyed by platform, as Comment Delete sends', async () => {
+		const failed = (commentId: string) => ({
+			code: 328,
+			action: 'comments',
+			status: 'error',
+			message: 'Error deleting comments. Please verify the comments are still available.',
+			commentId,
+		});
+		const error = await thrown(
+			{ status: 'error', code: 328, linkedin: [failed('urn:li:comment:1'), failed('2')] },
+			400,
+		);
+		expect(error.message).toBe(
+			'linkedin: Error deleting comments. Please verify the comments are still available. (code 328)',
+		);
+		expect(error.description).toBe('Ayrshare error code 328, HTTP 400');
+
+		const mixed = await thrown(
+			{
+				status: 'error',
+				facebook: [{ action: 'delete', status: 'success', id: '1' }],
+				linkedin: [{ status: 'error', code: 328, message: 'Gone' }],
+				bluesky: [{ status: 'error', code: 7, message: 'Other' }],
+			},
+			400,
+		);
+		expect(mixed.message).toBe('The Ayrshare API returned HTTP 400');
+		expect(mixed.description).toBe(
+			'linkedin: Gone. (code 328)\nbluesky: Other. (code 7)\nHTTP 400',
+		);
+	});
+
 	it("shows a platform block's own errors", async () => {
 		const error = await thrown(
 			{

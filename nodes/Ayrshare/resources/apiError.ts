@@ -111,7 +111,7 @@ function describe(error: IDataObject, prefix?: string): string | undefined {
 /**
  * The errors inside an Ayrshare response, each as one line: the response's own
  * error, the per-platform errors of an `errors` list, and errors keyed by
- * platform or under a list key such as `history`.
+ * platform or under a list key such as `history`, alone or in a list.
  */
 export function collectErrors(body: unknown): string[] {
 	if (!isObject(body)) return [];
@@ -124,7 +124,13 @@ export function collectErrors(body: unknown): string[] {
 		add(describe(error, text(error.platform) ?? text(error.id)));
 	}
 	for (const [key, value] of Object.entries(body)) {
-		if (key === 'errors' || !isApiError(value)) continue;
+		if (key === 'errors') continue;
+		// a list keyed by platform, one entry per item, as Comment Delete sends
+		if (Array.isArray(value)) {
+			for (const error of value) if (isApiError(error)) add(describe(error, key));
+			continue;
+		}
+		if (!isApiError(value)) continue;
 		add(describe(value, key));
 		// a platform's block can list its own errors
 		const inner = Array.isArray(value.errors) ? value.errors : [];

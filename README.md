@@ -30,7 +30,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Profile** | Create, Create Link Session, Delete, Generate JWT URL (Deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update (Business plan) |
 | **User** | Get, Get Details for All Profiles (Business plan), Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile |
 | **Auto-Schedule** | Delete, Get Pending, List, Set |
-| **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
+| **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram and Facebook Page DM automations, Business plan) |
 | **Brand** | Get by User, Search Keyword (X), Search Pages (Facebook/LinkedIn) |
 | **Generation** | Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate (Max Pack) |
 | **Hashtag** | Auto Add (Max Pack), Check Banned, Recommend, Search |
@@ -117,7 +117,7 @@ When a request fails, the node's error shows what the API sent back:
 
 - **Title**: the API's error message.
 - **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
-- **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X.
+- **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X. Comment → Delete shows the error of each comment it could not delete.
 
 Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
 
