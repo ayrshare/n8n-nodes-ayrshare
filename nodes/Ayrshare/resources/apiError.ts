@@ -17,7 +17,7 @@ const REDACTED = '[redacted]';
 // tokens are cheap extra guards. Nothing else is matched, so the API's own
 // help text, such as error 189's note on PEM files, stays readable.
 const SECRET_PATTERNS = [
-	/(API Key received in header:\s*)[^\n]+/gi,
+	/(API Key received in header:[ \t]*)[^\n]+/gi,
 	/\b(?:[A-Z0-9]{7,8}-){3}[A-Z0-9]{7,8}\b/g,
 	/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g,
 	/\bBearer\s+[\w.~+/=-]{16,}/gi,

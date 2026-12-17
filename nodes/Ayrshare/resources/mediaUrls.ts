@@ -4,6 +4,7 @@ import {
 	type IExecuteSingleFunctions,
 	type IHttpRequestOptions,
 } from 'n8n-workflow';
+import { isPlainObject } from './jsonOption';
 
 /**
  * Cleans the `mediaUrls` of a request body before it is sent.
@@ -16,17 +17,23 @@ import {
  *
  * An entry that is empty or not text stops the request instead: it is usually
  * an expression that found no URL, and leaving it out would post without the
- * media the user meant to send. URLs are trimmed. An object, which /post reads
- * as URLs per network, is sent as it is.
+ * media the user meant to send. An entry whose expression returns an empty
+ * list can't be told apart from the untouched field, so it is left out like
+ * one. URLs are trimmed. An object, which /post reads as URLs per network, is
+ * sent as it is. `source` names where the value came from, for the error.
  */
-export function cleanMediaUrls(context: IExecuteSingleFunctions, body: IDataObject): void {
+export function cleanMediaUrls(
+	context: IExecuteSingleFunctions,
+	body: IDataObject,
+	source = 'Media URLs',
+): void {
 	if (!('mediaUrls' in body)) return;
 	const value: unknown = body.mediaUrls;
 	if (value === undefined) {
 		delete body.mediaUrls;
 		return;
 	}
-	if (typeof value === 'object' && value !== null && !Array.isArray(value)) return;
+	if (isPlainObject(value)) return;
 
 	const urls: string[] = [];
 	// numbered as the field shows its entries, before a list inside one is flattened
@@ -36,9 +43,8 @@ export function cleanMediaUrls(context: IExecuteSingleFunctions, body: IDataObje
 			const url = typeof item === 'string' ? item.trim() : '';
 			if (!url) {
 				const problem = typeof item === 'string' ? 'is empty' : 'is not text';
-				throw new NodeOperationError(context.getNode(), `Media URL ${index + 1} ${problem}`, {
-					description:
-						'Remove that entry from Media URLs, or check the expression that sets it. Nothing was sent.',
+				throw new NodeOperationError(context.getNode(), `${source} entry ${index + 1} ${problem}`, {
+					description: `Remove that entry from ${source}, or check the expression that sets it. Nothing was sent.`,
 				});
 			}
 			urls.push(url);
@@ -54,8 +60,6 @@ export async function prepareMediaUrls(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const body = requestOptions.body;
-	if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
-		cleanMediaUrls(this, body as IDataObject);
-	}
+	if (isPlainObject(body)) cleanMediaUrls(this, body);
 	return requestOptions;
 }

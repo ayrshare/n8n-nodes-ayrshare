@@ -28,7 +28,8 @@ export async function preparePostBody(
 	// before the merge, so an empty Media URLs field doesn't replace the JSON's list
 	cleanMediaUrls(this, named);
 	const body = options ? mergeObjects(options, named) : named;
-	cleanMediaUrls(this, body);
+	// what is left to check came from the JSON
+	cleanMediaUrls(this, body, 'Platform Options (JSON) mediaUrls');
 
 	const redditOptions = body.redditOptions as IDataObject | undefined;
 	if (redditOptions && typeof redditOptions.subreddit === 'string') {

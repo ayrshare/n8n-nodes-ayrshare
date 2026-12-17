@@ -121,7 +121,7 @@ When a request fails, the node's error shows what the API sent back:
 - **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
 - **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X. Comment → Delete shows the error of each comment it could not delete.
 
-With the node's **Settings → On Error** set to **Continue** or **Continue (using error output)**, n8n outputs a failed item as `{ "error": "..." }` and keeps no description. So the node then puts everything in `error`, one part per line: the title, the details, each network's error and the error code.
+With the node's **Settings → On Error** set to **Continue** or **Continue (using error output)**, n8n outputs a failed item as `{ "error": "..." }` and keeps no description. So the node then puts everything in `error`, one part per line: the API's message, the details, each network's error and the error code.
 
 Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
 

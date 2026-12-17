@@ -209,19 +209,30 @@ describe('Post Create body', () => {
 	// usually an expression that found no URL: posting without it would drop the media
 	it('stops the post when a Media URLs entry is empty or not text', async () => {
 		for (const [mediaUrls, problem] of [
-			[[''], 'Media URL 1 is empty'],
-			[['https://example.com/a.png', '  '], 'Media URL 2 is empty'],
+			[[''], 'Media URLs entry 1 is empty'],
+			[['https://example.com/a.png', '  '], 'Media URLs entry 2 is empty'],
 			// counted as n8n shows the entries, so an untouched empty one still counts
-			[[[], ''], 'Media URL 2 is empty'],
-			[[['https://example.com/a.png', '']], 'Media URL 1 is empty'],
-			['', 'Media URL 1 is empty'],
-			[null, 'Media URL 1 is not text'],
-			[[3], 'Media URL 1 is not text'],
-			[[{ url: 'https://example.com/a.png' }], 'Media URL 1 is not text'],
+			[[[], ''], 'Media URLs entry 2 is empty'],
+			[[['https://example.com/a.png', '']], 'Media URLs entry 1 is empty'],
+			['', 'Media URLs entry 1 is empty'],
+			[null, 'Media URLs entry 1 is not text'],
+			[[3], 'Media URLs entry 1 is not text'],
+			[[{ url: 'https://example.com/a.png' }], 'Media URLs entry 1 is not text'],
 		] as const) {
 			await expect(
 				runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls: mediaUrls as IDataObject['mediaUrls'] }),
 				JSON.stringify(mediaUrls),
+			).rejects.toThrow(problem);
+		}
+	});
+
+	it('names Platform Options when its mediaUrls has an empty or non-text entry', async () => {
+		for (const [mediaUrls, problem] of [
+			[[''], 'Platform Options (JSON) mediaUrls entry 1 is empty'],
+			[null, 'Platform Options (JSON) mediaUrls entry 1 is not text'],
+		] as const) {
+			await expect(
+				runPost({ post: 'Hi', platforms: ['facebook'] }, { platformOptions: JSON.stringify({ mediaUrls }) }),
 			).rejects.toThrow(problem);
 		}
 	});
@@ -270,7 +281,7 @@ describe('Message Send media', () => {
 		};
 		expect(await send([[]])).toEqual({ message: 'Hi', recipientId: '1' });
 		expect((await send([' https://example.com/a.png '])).mediaUrls).toEqual(['https://example.com/a.png']);
-		await expect(send([''])).rejects.toThrow('Media URL 1 is empty');
+		await expect(send([''])).rejects.toThrow('Media URLs entry 1 is empty');
 	});
 });
 

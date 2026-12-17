@@ -340,6 +340,45 @@ describe('Continue On Fail', () => {
 		);
 	});
 
+	it('keeps credential values out of the message', async () => {
+		const error = await thrown(
+			{
+				status: 'error',
+				code: 102,
+				message: 'Bad key',
+				details: `API Key received in header: ${API_KEY}`,
+			},
+			403,
+			true,
+		);
+		expect(error.message).not.toContain(API_KEY);
+		expect(error.message).toContain('[redacted]');
+		// with nothing after the phrase, the next line is kept
+		const bare = await thrown(
+			{ status: 'error', code: 102, message: 'Bad key', details: 'API Key received in header:' },
+			401,
+			true,
+		);
+		expect(bare.message).toContain('Ayrshare error code 102, HTTP 401');
+	});
+
+	it('keeps the usual title if n8n cannot say whether Continue On Fail is on', async () => {
+		const response = { body: boost, statusCode: 400, headers: {} } as IN8nHttpFullResponse;
+		const bare = {
+			getNode: () => ({ name: 'Ayrshare', type: 'CUSTOM.ayrshare', typeVersion: 1 }),
+			getCredentials: async () => ({}),
+			continueOnFail: () => {
+				throw new Error('not available');
+			},
+		} as unknown as IExecuteSingleFunctions;
+		const error = (await throwOnApiError
+			.call(bare, [], response)
+			.catch((e: unknown) => e)) as Error;
+		expect(error.message).toBe('Unable to boost post');
+	});
+});
+
+describe('error text with a Node.js error code', () => {
 	it("keeps the API's text when it contains a Node.js error code", async () => {
 		const download = {
 			status: 'error',
@@ -365,36 +404,6 @@ describe('Continue On Fail', () => {
 			(await thrown({ status: 'error', message: 'getaddrinfo ENOTFOUND cdn.example.com' }, 400))
 				.message,
 		).toBe('getaddrinfo ENOTFOUND cdn.example.com');
-	});
-
-	it('keeps credential values out of the message', async () => {
-		const error = await thrown(
-			{
-				status: 'error',
-				code: 102,
-				message: 'Bad key',
-				details: `API Key received in header: ${API_KEY}`,
-			},
-			403,
-			true,
-		);
-		expect(error.message).not.toContain(API_KEY);
-		expect(error.message).toContain('[redacted]');
-	});
-
-	it('keeps the usual title if n8n cannot say whether Continue On Fail is on', async () => {
-		const response = { body: boost, statusCode: 400, headers: {} } as IN8nHttpFullResponse;
-		const bare = {
-			getNode: () => ({ name: 'Ayrshare', type: 'CUSTOM.ayrshare', typeVersion: 1 }),
-			getCredentials: async () => ({}),
-			continueOnFail: () => {
-				throw new Error('not available');
-			},
-		} as unknown as IExecuteSingleFunctions;
-		const error = (await throwOnApiError
-			.call(bare, [], response)
-			.catch((e: unknown) => e)) as Error;
-		expect(error.message).toBe('Unable to boost post');
 	});
 });
 
