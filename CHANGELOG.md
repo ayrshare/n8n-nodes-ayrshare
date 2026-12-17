@@ -12,8 +12,8 @@ Initial release: 95 operations across 18 resources.
 - **Comment**: Create, Delete, Get Many, Reply
 - **Media**: Get Instagram Audio, Get Many, Get Metadata, Get Upload URL, Resize, Search Instagram Audio, Upload, Verify URL
 - **Profile**: Create, Create Link Session, Delete, Generate JWT URL (deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update
-- **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile
-- **Auto-Schedule**: Delete, Get Pending, List, Set
+- **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile. The Google Business Profile's Additional Phones and Labels, and the WhatsApp profile's Websites, are cleaned the same way as Post Create's Media URLs
+- **Auto-Schedule**: Delete, Get Pending, List, Set. Set cleans Exclude Dates the same way as Post Create's Media URLs
 - **Automation**: Create, Delete, Get, Get Activity, Get Many, Update, on Instagram and Facebook Pages
 - **Brand**: Get by User, Search Keyword, Search Pages
 - **Generation**: Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate
