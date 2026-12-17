@@ -237,6 +237,23 @@ describe('Post Create body', () => {
 		}
 	});
 
+	it('drops Media URLs when Random Media is on, as the field says', async () => {
+		const result = await runPost({ post: 'Hi', platforms: ['facebook'], randomMediaUrl: true, mediaUrls: [''] });
+		expect(result.body).toEqual({ post: 'Hi', platforms: ['facebook'], randomMediaUrl: true });
+		const fromJson = await runPost(
+			{ post: 'Hi', platforms: ['facebook'], mediaUrls: [''] },
+			{ platformOptions: '{"randomMediaUrl": true, "mediaUrls": [""]}' },
+		);
+		expect(fromJson.body).toEqual({ post: 'Hi', platforms: ['facebook'], randomMediaUrl: true });
+		// a named Random Media turned off wins over the JSON's
+		await expect(
+			runPost(
+				{ post: 'Hi', platforms: ['facebook'], randomMediaUrl: false, mediaUrls: [''] },
+				{ platformOptions: '{"randomMediaUrl": true}' },
+			),
+		).rejects.toThrow('Media URLs entry 1 is empty');
+	});
+
 	it('sends Media URLs given per network in Platform Options as they are', async () => {
 		const perNetwork = { default: ['https://example.com/a.png'], instagram: ['https://example.com/b.png'] };
 		const result = await runPost(
@@ -282,6 +299,8 @@ describe('Message Send media', () => {
 		expect(await send([[]])).toEqual({ message: 'Hi', recipientId: '1' });
 		expect((await send([' https://example.com/a.png '])).mediaUrls).toEqual(['https://example.com/a.png']);
 		await expect(send([''])).rejects.toThrow('Media URLs entry 1 is empty');
+		// /messages takes a list only, so an object is stopped too
+		await expect(send({ facebook: ['https://example.com/a.png'] })).rejects.toThrow('Media URLs entry 1 is not text');
 	});
 });
 

@@ -19,13 +19,14 @@ import { isPlainObject } from './jsonOption';
  * an expression that found no URL, and leaving it out would post without the
  * media the user meant to send. An entry whose expression returns an empty
  * list can't be told apart from the untouched field, so it is left out like
- * one. URLs are trimmed. An object, which /post reads as URLs per network, is
- * sent as it is. `source` names where the value came from, for the error.
+ * one. URLs are trimmed. With `perNetwork`, an object, which /post reads as
+ * URLs per network, is sent as it is; otherwise it is not text. `source` names
+ * where the value came from, for the error.
  */
 export function cleanMediaUrls(
 	context: IExecuteSingleFunctions,
 	body: IDataObject,
-	source = 'Media URLs',
+	{ source = 'Media URLs', perNetwork = false }: { source?: string; perNetwork?: boolean } = {},
 ): void {
 	if (!('mediaUrls' in body)) return;
 	const value: unknown = body.mediaUrls;
@@ -33,7 +34,7 @@ export function cleanMediaUrls(
 		delete body.mediaUrls;
 		return;
 	}
-	if (isPlainObject(value)) return;
+	if (perNetwork && isPlainObject(value)) return;
 
 	const urls: string[] = [];
 	// numbered as the field shows its entries, before a list inside one is flattened

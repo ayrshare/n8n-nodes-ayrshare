@@ -25,11 +25,15 @@ export async function preparePostBody(
 	const additionalFields = this.getNodeParameter('additionalFields', {}) as IDataObject;
 	const options = parseJsonObject(this, additionalFields.platformOptions, 'Platform Options (JSON)');
 	const named = (requestOptions.body ?? {}) as IDataObject;
+	// Random Media replaces any Media URLs, so they are not checked or sent
+	const randomMedia = (named.randomMediaUrl ?? options?.randomMediaUrl) === true;
 	// before the merge, so an empty Media URLs field doesn't replace the JSON's list
-	cleanMediaUrls(this, named);
+	if (randomMedia) delete named.mediaUrls;
+	else cleanMediaUrls(this, named, { perNetwork: true });
 	const body = options ? mergeObjects(options, named) : named;
 	// what is left to check came from the JSON
-	cleanMediaUrls(this, body, 'Platform Options (JSON) mediaUrls');
+	if (randomMedia) delete body.mediaUrls;
+	else cleanMediaUrls(this, body, { source: 'Platform Options (JSON) mediaUrls', perNetwork: true });
 
 	const redditOptions = body.redditOptions as IDataObject | undefined;
 	if (redditOptions && typeof redditOptions.subreddit === 'string') {
