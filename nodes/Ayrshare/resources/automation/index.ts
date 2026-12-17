@@ -26,7 +26,7 @@ export const automationDescription: INodeProperties[] = [
 				name: 'Create',
 				value: 'create',
 				action: 'Create an automation',
-				description: 'Create a direct-message automation (Instagram, Business plan)',
+				description: 'Create a direct-message automation (Instagram or Facebook Page, Business plan)',
 				routing: {
 					request: {
 						method: 'POST',
