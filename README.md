@@ -117,7 +117,7 @@ When a request fails, the node's error shows what the API sent back:
 
 - **Title**: the API's error message.
 - **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
-- **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X.
+- **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X. Comment → Delete shows the error of each comment it could not delete.
 
 Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
 
