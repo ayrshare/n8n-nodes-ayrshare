@@ -211,6 +211,22 @@ describe('automation resource', () => {
 		const example = /e\.g\. (\[.*?\])\./.exec(triggers.description ?? '')![1];
 		expect(JSON.parse(example)[0]).toMatchObject({ type: 'comment_keyword', postId: 'all' });
 	});
+
+	it('offers Facebook and Instagram on Create and on the Get Many filter', () => {
+		const create = props.find(
+			(p) => p.name === 'platform' && p.displayOptions?.show?.resource?.includes('automation'),
+		)!;
+		const filters = props.find(
+			(p) => p.name === 'filters' && p.displayOptions?.show?.resource?.includes('automation'),
+		)!;
+		const filter = (filters.options as INodeProperties[]).find((o) => o.name === 'platform')!;
+		for (const field of [create, filter]) {
+			expect((field.options as INodePropertyOptions[]).map((o) => o.value)).toEqual([
+				'facebook',
+				'instagram',
+			]);
+		}
+	});
 });
 
 describe('media resource', () => {

@@ -30,7 +30,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Profile** | Create, Create Link Session, Delete, Generate JWT URL (Deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update (Business plan) |
 | **User** | Get, Get Details for All Profiles (Business plan), Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile |
 | **Auto-Schedule** | Delete, Get Pending, List, Set |
-| **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram DM automations, Business plan) |
+| **Automation** | Create, Delete, Get, Get Activity, Get Many, Update (Instagram and Facebook Page DM automations, Business plan) |
 | **Brand** | Get by User, Search Keyword (X), Search Pages (Facebook/LinkedIn) |
 | **Generation** | Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate (Max Pack) |
 | **Hashtag** | Auto Add (Max Pack), Check Banned, Recommend, Search |
