@@ -327,10 +327,32 @@ describe('Continue On Fail', () => {
 		);
 	});
 
-	it('says the status only once when the response has no message', async () => {
+	it("doesn't add a bare status line under the general title", async () => {
 		expect((await thrown('<html>502</html>', 502, true)).message).toBe('The Ayrshare API returned HTTP 502');
 		expect((await thrown({ status: 'error', code: 101 }, 400, true)).message).toBe(
 			'The Ayrshare API returned HTTP 400\nAyrshare error code 101, HTTP 400',
+		);
+	});
+
+	it("keeps the API's text when it contains a Node.js error code", async () => {
+		const download = {
+			status: 'error',
+			code: 138,
+			message: 'Error downloading media',
+			details: 'Request failed: connect ETIMEDOUT 10.0.0.1:443',
+		};
+		expect((await thrown(download, 400, true)).message).toBe(
+			'Error downloading media\nRequest failed: connect ETIMEDOUT 10.0.0.1:443\nAyrshare error code 138, HTTP 400',
+		);
+		const duplicate = {
+			status: 'error',
+			errors: ['x', 'bluesky'].map((platform) => ({ platform, code: 137, message: 'Duplicate of a preexisting post' })),
+		};
+		expect((await thrown(duplicate, 400)).message).toBe(
+			'x: Duplicate of a preexisting post. (code 137) (and 1 more error)',
+		);
+		expect((await thrown({ status: 'error', message: 'getaddrinfo ENOTFOUND cdn.example.com' }, 400)).message).toBe(
+			'getaddrinfo ENOTFOUND cdn.example.com',
 		);
 	});
 

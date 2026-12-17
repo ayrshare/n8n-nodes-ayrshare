@@ -197,20 +197,46 @@ describe('Post Create body', () => {
 		await expect(runPost({ post: 'Hi', platforms: ['facebook', 'linkedin'] })).resolves.toBeTruthy();
 	});
 
-	// n8n saves Media URLs added and left empty as [[]] (one item holding the
+	// n8n saves Media URLs added and left empty as [[]] (one entry holding the
 	// field's default), and the API rejects any empty list with error 164
 	it('leaves out Media URLs that were added but left empty', async () => {
-		for (const mediaUrls of [[[]], [''], [], ['  '], [[''], ' '], '', null]) {
+		for (const mediaUrls of [[[]], [], [[], []], undefined]) {
 			const result = await runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls });
 			expect(result.body, JSON.stringify(mediaUrls)).toEqual({ post: 'Hi', platforms: ['facebook'] });
 		}
+	});
+
+	// usually an expression that found no URL: posting without it would drop the media
+	it('stops the post when a Media URLs entry is empty or not text', async () => {
+		for (const [mediaUrls, problem] of [
+			[[''], 'Media URL 1 is empty'],
+			[['https://example.com/a.png', '  '], 'Media URL 2 is empty'],
+			['', 'Media URL 1 is empty'],
+			[null, 'Media URL 1 is not text'],
+			[[3], 'Media URL 1 is not text'],
+			[[{ url: 'https://example.com/a.png' }], 'Media URL 1 is not text'],
+		] as const) {
+			await expect(
+				runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls: mediaUrls as IDataObject['mediaUrls'] }),
+				JSON.stringify(mediaUrls),
+			).rejects.toThrow(problem);
+		}
+	});
+
+	it('sends Media URLs given per network in Platform Options as they are', async () => {
+		const perNetwork = { default: ['https://example.com/a.png'], instagram: ['https://example.com/b.png'] };
+		const result = await runPost(
+			{ post: 'Hi', platforms: ['facebook'] },
+			{ platformOptions: JSON.stringify({ mediaUrls: perNetwork }) },
+		);
+		expect((result.body as IDataObject).mediaUrls).toEqual(perNetwork);
 	});
 
 	it('sends only the Media URLs that are filled in, trimmed', async () => {
 		const result = await runPost({
 			post: 'Hi',
 			platforms: ['facebook'],
-			mediaUrls: ['', ' https://example.com/a.png ', ['https://example.com/b.png', '']],
+			mediaUrls: [[], ' https://example.com/a.png ', ['https://example.com/b.png']],
 		});
 		expect((result.body as IDataObject).mediaUrls).toEqual([
 			'https://example.com/a.png',
@@ -228,6 +254,20 @@ describe('Post Create body', () => {
 		expect((result.body as IDataObject).mediaUrls).toEqual(['https://example.com/a.png']);
 		const empty = await runPost({ post: 'Hi', platforms: ['facebook'] }, { platformOptions: '{"mediaUrls": []}' });
 		expect(empty.body).toEqual({ post: 'Hi', platforms: ['facebook'] });
+	});
+});
+
+describe('Message Send media', () => {
+	it('cleans Media URLs before the message is sent', async () => {
+		const preSend = operation('message', 'send').routing?.send?.preSend as PreSend[];
+		const send = async (mediaUrls: unknown) => {
+			let options = { url: '/messages/facebook', method: 'POST', body: { message: 'Hi', recipientId: '1', mediaUrls } } as IHttpRequestOptions;
+			for (const step of preSend) options = await step.call(context({ platform: 'facebook' }), options);
+			return options.body as IDataObject;
+		};
+		expect(await send([[]])).toEqual({ message: 'Hi', recipientId: '1' });
+		expect((await send([' https://example.com/a.png '])).mediaUrls).toEqual(['https://example.com/a.png']);
+		await expect(send([''])).rejects.toThrow('Media URL 1 is empty');
 	});
 });
 

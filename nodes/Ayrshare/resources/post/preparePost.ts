@@ -5,26 +5,12 @@ import {
 	type IHttpRequestOptions,
 } from 'n8n-workflow';
 import { mergeObjects, parseJsonObject } from '../jsonOption';
+import { cleanMediaUrls } from '../mediaUrls';
 
 function text(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * Removes the Media URLs left empty, and the field itself if none are left.
- * n8n saves Media URLs added and left empty as `[[]]`, and the API rejects an
- * empty list, or a list with an empty entry, with error 164. A list given by an
- * expression inside one entry is flattened.
- */
-function dropEmptyMediaUrls(body: IDataObject): void {
-	if (!('mediaUrls' in body)) return;
-	const values: unknown[] = Array.isArray(body.mediaUrls)
-		? (body.mediaUrls as unknown[]).flat(Infinity)
-		: [body.mediaUrls];
-	const urls = values.map(text).filter(Boolean);
-	if (urls.length) body.mediaUrls = urls;
-	else delete body.mediaUrls;
-}
 
 /**
  * Builds the Post Create body. Platform Options (JSON) is merged in under the
@@ -41,9 +27,9 @@ export async function preparePostBody(
 	const options = parseJsonObject(this, additionalFields.platformOptions, 'Platform Options (JSON)');
 	const named = (requestOptions.body ?? {}) as IDataObject;
 	// before the merge, so an empty Media URLs field doesn't replace the JSON's list
-	dropEmptyMediaUrls(named);
+	cleanMediaUrls(this, named);
 	const body = options ? mergeObjects(options, named) : named;
-	dropEmptyMediaUrls(body);
+	cleanMediaUrls(this, body);
 
 	const redditOptions = body.redditOptions as IDataObject | undefined;
 	if (redditOptions && typeof redditOptions.subreddit === 'string') {

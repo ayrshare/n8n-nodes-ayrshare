@@ -6,7 +6,7 @@ Initial release: 95 operations across 18 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent. Media URLs left empty are not sent
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent. A Media URLs field added and left empty is not sent, and an entry that is empty or not text stops the post before it is sent
 - **History**: Get, Get by Platform, Get by Social ID, Get Many (date and status filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
@@ -19,7 +19,7 @@ Initial release: 95 operations across 18 resources.
 - **Generation**: Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate
 - **Hashtag**: Auto Add, Check Banned, Recommend, Search
 - **Link**: Create, Get Analytics, Update
-- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X)
+- **Message**: Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp, X). Send cleans Media URLs the same way as Post Create
 - **RSS Feed**: Add, Delete, Get Many, Update
 - **Review**: Delete Reply, Get, Get Many, Reply
 - **Validation**: Check Post Length, Check Subreddit, Moderate Content, Validate Post

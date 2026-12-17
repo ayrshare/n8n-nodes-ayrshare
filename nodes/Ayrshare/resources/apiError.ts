@@ -236,11 +236,16 @@ export async function apiError(
 		: typeof body === 'string'
 			? { message: body }
 			: { body: body ?? null };
-	return new NodeApiError(context.getNode(), redactBody(response, secrets) as JsonObject, {
+	const error = new NodeApiError(context.getNode(), redactBody(response, secrets) as JsonObject, {
 		message,
 		description,
 		httpCode: String(statusCode),
 	});
+	// NodeApiError swaps a message that contains a Node.js error code anywhere,
+	// such as ETIMEDOUT in a media download error or EEXIST in "preexisting",
+	// for its own general text, so the API's text is set again
+	error.message = message;
+	return error;
 }
 
 /**
