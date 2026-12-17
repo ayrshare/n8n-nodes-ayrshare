@@ -180,7 +180,8 @@ export const automationDescription: INodeProperties[] = [
 		type: 'json',
 		required: true,
 		default: '[]',
-		description: 'Array of trigger objects, e.g. [{"type":"comment_keyword","keywords":["LINK"]}]. See the Ayrshare automations documentation.',
+		description:
+			'Array of trigger objects, e.g. [{"type":"comment_keyword","postId":"all","keywords":["LINK"]}]. A comment_keyword trigger needs a postId: a post ID, or "all" for every post. See the Ayrshare automations documentation.',
 		displayOptions: {
 			show: {
 				resource: ['automation'],
