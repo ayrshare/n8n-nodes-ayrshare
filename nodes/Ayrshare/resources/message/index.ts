@@ -1,5 +1,6 @@
 import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { pathParameter, validateRequestPath } from '../requestPath';
+import { prepareMediaUrls } from '../mediaUrls';
 import { metaPaginationNext, paginateList, returnAllFields, type ListConfig } from '../listOutput';
 
 // Messages are under `messages`. With Conversations Only they are conversation
@@ -84,7 +85,7 @@ export const messageDescription: INodeProperties[] = [
 						url: `=/messages/${pathParameter('platform')}`,
 					},
 					send: {
-						preSend: [validateRequestPath],
+						preSend: [validateRequestPath, prepareMediaUrls],
 					},
 				},
 			},

@@ -20,17 +20,21 @@ const API_KEY = ['AB12CD34', 'EF56GH78', 'IJ90KL12', 'MN34OP56'].join('-');
 const PROFILE_KEY = ['pk', 'fake', 'value', '1234'].join('-');
 const BEARER = ['fakebearer', 'token', 'value'].join('.');
 
-function context(credentials: IDataObject = { apiKey: API_KEY, profileKey: PROFILE_KEY }) {
+function context(
+	credentials: IDataObject = { apiKey: API_KEY, profileKey: PROFILE_KEY },
+	continueOnFail = false,
+) {
 	return {
 		getNode: () => ({ name: 'Ayrshare', type: 'CUSTOM.ayrshare', typeVersion: 1 }),
 		getCredentials: async () => credentials,
+		continueOnFail: () => continueOnFail,
 	} as unknown as IExecuteSingleFunctions;
 }
 
-async function thrown(body: unknown, statusCode: number) {
+async function thrown(body: unknown, statusCode: number, continueOnFail = false) {
 	const response = { body, statusCode, headers: {} } as IN8nHttpFullResponse;
 	try {
-		await throwOnApiError.call(context(), [], response);
+		await throwOnApiError.call(context(undefined, continueOnFail), [], response);
 	} catch (error) {
 		return error as {
 			message: string;
@@ -126,9 +130,21 @@ describe('throwOnApiError', () => {
 			},
 			400,
 		);
-		expect(error.message).toBe('The Ayrshare API returned HTTP 400');
+		// the first error is the title, so the title says what went wrong
+		expect(error.message).toBe('instagram: Not linked. (code 156) (and 1 more error)');
 		expect(error.description).toBe(
 			'instagram: Not linked. (code 156)\ntwitter: Too long. Max 280. (code 272)\nHTTP 400',
+		);
+	});
+
+	it('counts the other errors in the title when there are several', () => {
+		const errors = ['a', 'b', 'c'].map((platform) => ({ platform, code: 1, message: 'Failed' }));
+		expect(describeApiError({ status: 'error', errors }, 400).message).toBe(
+			'a: Failed. (code 1) (and 2 more errors)',
+		);
+		// a message of the response's own stays the title
+		expect(describeApiError({ status: 'error', message: 'Post failed', errors }, 400).message).toBe(
+			'Post failed',
 		);
 	});
 
@@ -183,7 +199,7 @@ describe('throwOnApiError', () => {
 			},
 			400,
 		);
-		expect(mixed.message).toBe('The Ayrshare API returned HTTP 400');
+		expect(mixed.message).toBe('linkedin: Gone. (code 328) (and 1 more error)');
 		expect(mixed.description).toBe(
 			'linkedin: Gone. (code 328)\nbluesky: Other. (code 7)\nHTTP 400',
 		);
@@ -267,6 +283,127 @@ describe('throwOnApiError', () => {
 		);
 		expect((await thrown('Payload too large', 413)).message).toBe('Payload too large');
 		expect((await thrown(undefined, 500)).message).toBe('The Ayrshare API returned HTTP 500');
+	});
+});
+
+// With "Continue On Fail" on, n8n turns the error into an item that holds only
+// the error's message, as `{ "error": message }`, so the reason must be in it
+describe('Continue On Fail', () => {
+	const boost = {
+		status: 'error',
+		code: 405,
+		message: 'Unable to boost post',
+		details: 'No TikTok ad account is connected.',
+	};
+
+	it('puts the details and the error code in the message', async () => {
+		const error = await thrown(boost, 400, true);
+		expect(error.message).toBe(
+			'Unable to boost post\nNo TikTok ad account is connected.\nAyrshare error code 405, HTTP 400',
+		);
+		expect(error.description).toBe(
+			'No TikTok ad account is connected.\nAyrshare error code 405, HTTP 400',
+		);
+	});
+
+	it('keeps the usual title when Continue On Fail is off', async () => {
+		const error = await thrown(boost, 400);
+		expect(error.message).toBe('Unable to boost post');
+		expect(error.description).toBe(
+			'No TikTok ad account is connected.\nAyrshare error code 405, HTTP 400',
+		);
+	});
+
+	it('lists every error once when there are several', async () => {
+		const error = await thrown(
+			{
+				status: 'error',
+				errors: [
+					{ platform: 'instagram', code: 139, message: 'Media Error' },
+					{ platform: 'snapchat', code: 339, message: 'Snapchat Error' },
+				],
+			},
+			400,
+			true,
+		);
+		expect(error.message).toBe(
+			'instagram: Media Error. (code 139)\nsnapchat: Snapchat Error. (code 339)\nHTTP 400',
+		);
+	});
+
+	it("doesn't add a bare status line under the general title", async () => {
+		expect((await thrown('<html>502</html>', 502, true)).message).toBe(
+			'The Ayrshare API returned HTTP 502',
+		);
+		expect((await thrown({ status: 'error', code: 101 }, 400, true)).message).toBe(
+			'The Ayrshare API returned HTTP 400\nAyrshare error code 101, HTTP 400',
+		);
+	});
+
+	it('keeps credential values out of the message', async () => {
+		const error = await thrown(
+			{
+				status: 'error',
+				code: 102,
+				message: 'Bad key',
+				details: `API Key received in header: ${API_KEY}`,
+			},
+			403,
+			true,
+		);
+		expect(error.message).not.toContain(API_KEY);
+		expect(error.message).toContain('[redacted]');
+		// with nothing after the phrase, the next line is kept
+		const bare = await thrown(
+			{ status: 'error', code: 102, message: 'Bad key', details: 'API Key received in header:' },
+			401,
+			true,
+		);
+		expect(bare.message).toContain('Ayrshare error code 102, HTTP 401');
+	});
+
+	it('keeps the usual title if n8n cannot say whether Continue On Fail is on', async () => {
+		const response = { body: boost, statusCode: 400, headers: {} } as IN8nHttpFullResponse;
+		const bare = {
+			getNode: () => ({ name: 'Ayrshare', type: 'CUSTOM.ayrshare', typeVersion: 1 }),
+			getCredentials: async () => ({}),
+			continueOnFail: () => {
+				throw new Error('not available');
+			},
+		} as unknown as IExecuteSingleFunctions;
+		const error = (await throwOnApiError
+			.call(bare, [], response)
+			.catch((e: unknown) => e)) as Error;
+		expect(error.message).toBe('Unable to boost post');
+	});
+});
+
+describe('error text with a Node.js error code', () => {
+	it("keeps the API's text when it contains a Node.js error code", async () => {
+		const download = {
+			status: 'error',
+			code: 138,
+			message: 'Error downloading media',
+			details: 'Request failed: connect ETIMEDOUT 10.0.0.1:443',
+		};
+		expect((await thrown(download, 400, true)).message).toBe(
+			'Error downloading media\nRequest failed: connect ETIMEDOUT 10.0.0.1:443\nAyrshare error code 138, HTTP 400',
+		);
+		const duplicate = {
+			status: 'error',
+			errors: ['x', 'bluesky'].map((platform) => ({
+				platform,
+				code: 137,
+				message: 'Duplicate of a preexisting post',
+			})),
+		};
+		expect((await thrown(duplicate, 400)).message).toBe(
+			'x: Duplicate of a preexisting post. (code 137) (and 1 more error)',
+		);
+		expect(
+			(await thrown({ status: 'error', message: 'getaddrinfo ENOTFOUND cdn.example.com' }, 400))
+				.message,
+		).toBe('getaddrinfo ENOTFOUND cdn.example.com');
 	});
 });
 

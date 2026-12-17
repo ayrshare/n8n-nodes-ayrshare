@@ -1,5 +1,6 @@
 import type { IDataObject, INodeProperties } from 'n8n-workflow';
 import { paginateList, returnAllFields, type ListConfig } from '../listOutput';
+import { prepareTextLists } from '../textList';
 
 // GET /auto-schedule/list keys each schedule by its title.
 function schedulesList(body: IDataObject): unknown[] {
@@ -88,6 +89,9 @@ export const autoScheduleDescription: INodeProperties[] = [
 					request: {
 						method: 'POST',
 						url: '/auto-schedule/set',
+					},
+					send: {
+						preSend: [prepareTextLists({ excludeDates: 'Exclude Dates' })],
 					},
 				},
 			},

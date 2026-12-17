@@ -55,6 +55,8 @@ You need an Ayrshare account and API key.
 3. Copy your API key from **Dashboard → Settings → API Key**.
 4. In n8n, create an **Ayrshare API** credential and paste the API key.
 
+**Tip: name your credentials.** n8n names a new credential "Ayrshare account". If you add more than one, for example one per Ayrshare account or client profile, open the credential and click its name at the top to rename it, such as "Ayrshare: Client A". The new name shows in each node's credential list.
+
 **Acting on behalf of a client (Business plan):** set the optional **Profile Key** field in the credential to a User Profile's Profile-Key. All operations then target that profile. Leave it empty to act on the primary profile.
 
 **Posting to X/Twitter:** X operations need your own X Developer App. Create it and copy its keys with the [X API setup guide](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys), then fill in one pair of fields in the credential:
@@ -115,9 +117,11 @@ A post that publishes immediately takes a moment to appear on the social network
 
 When a request fails, the node's error shows what the API sent back:
 
-- **Title**: the API's error message.
+- **Title**: the API's error message. When a request fails on several networks, the title is the first network's error and says how many more there are.
 - **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
 - **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X. Comment → Delete shows the error of each comment it could not delete.
+
+With the node's **Settings → On Error** set to **Continue** or **Continue (using error output)**, n8n outputs a failed item as `{ "error": "..." }` and keeps no description. So the node then puts everything in `error`, one part per line: the API's message, the details, each network's error and the error code.
 
 Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
 
