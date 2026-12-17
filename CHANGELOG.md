@@ -6,7 +6,7 @@ Initial release: 95 operations across 18 resources.
 
 ### Resources
 
-- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent
+- **Post**: Copy, Create, Delete, Get, Get Instagram Collaborators, Get Reddit Flair, Get YouTube Categories, Remove YouTube Watermark, Retry, Set YouTube Watermark, Update. Create has YouTube title and visibility, Reddit title and subreddit, Platform Options (JSON) for any other documented `/post` option, and random post text and image for testing. A YouTube or Reddit post without its required fields is stopped before it is sent. Media URLs left empty are not sent
 - **History**: Get, Get by Platform, Get by Social ID, Get Many (date and status filters)
 - **Analytics**: Get Instagram Online Followers, Get Post Analytics, Get Social Analytics, Get YouTube Playlists
 - **Comment**: Create, Delete, Get Many, Reply
@@ -34,7 +34,8 @@ Initial release: 95 operations across 18 resources.
 ### Errors
 
 - A failed request shows the API's message, its `details` and the Ayrshare error code, for every operation
-- A request that fails on several networks lists each network's error
+- A request that fails on several networks lists each network's error, and its title is the first network's error with a count of the others
+- With On Error set to Continue, the failed item's `error` holds the details and error code too, not only the title
 - Comment Delete shows why each comment could not be deleted, not only the HTTP status
 - API keys, Profile Keys, X keys and secrets, bearer tokens and fields with secret names are removed from error text
 

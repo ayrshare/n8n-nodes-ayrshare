@@ -196,6 +196,39 @@ describe('Post Create body', () => {
 	it("doesn't check YouTube or Reddit fields when those networks aren't selected", async () => {
 		await expect(runPost({ post: 'Hi', platforms: ['facebook', 'linkedin'] })).resolves.toBeTruthy();
 	});
+
+	// n8n saves Media URLs added and left empty as [[]] (one item holding the
+	// field's default), and the API rejects any empty list with error 164
+	it('leaves out Media URLs that were added but left empty', async () => {
+		for (const mediaUrls of [[[]], [''], [], ['  '], [[''], ' '], '', null]) {
+			const result = await runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls });
+			expect(result.body, JSON.stringify(mediaUrls)).toEqual({ post: 'Hi', platforms: ['facebook'] });
+		}
+	});
+
+	it('sends only the Media URLs that are filled in, trimmed', async () => {
+		const result = await runPost({
+			post: 'Hi',
+			platforms: ['facebook'],
+			mediaUrls: ['', ' https://example.com/a.png ', ['https://example.com/b.png', '']],
+		});
+		expect((result.body as IDataObject).mediaUrls).toEqual([
+			'https://example.com/a.png',
+			'https://example.com/b.png',
+		]);
+		const single = await runPost({ post: 'Hi', platforms: ['facebook'], mediaUrls: ' https://example.com/a.png ' });
+		expect((single.body as IDataObject).mediaUrls).toEqual(['https://example.com/a.png']);
+	});
+
+	it('keeps Media URLs from Platform Options when the Media URLs field is empty', async () => {
+		const result = await runPost(
+			{ post: 'Hi', platforms: ['facebook'], mediaUrls: [[]] },
+			{ platformOptions: '{"mediaUrls": ["https://example.com/a.png"]}' },
+		);
+		expect((result.body as IDataObject).mediaUrls).toEqual(['https://example.com/a.png']);
+		const empty = await runPost({ post: 'Hi', platforms: ['facebook'] }, { platformOptions: '{"mediaUrls": []}' });
+		expect(empty.body).toEqual({ post: 'Hi', platforms: ['facebook'] });
+	});
 });
 
 describe('JSON option helpers', () => {
