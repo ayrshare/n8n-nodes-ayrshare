@@ -370,13 +370,13 @@ describe('Ad Targeting, Ad Audience, Ad Delegation and Google Ads Campaign field
 		}
 	});
 	it('defaults every Ads limit to 50', () => {
-		for (const p of props) {
-			const show = p.displayOptions?.show?.resource as string[] | undefined;
-			if (p.type !== 'collection' || !show?.some((r) => ADS_RESOURCES.includes(r))) continue;
-			for (const o of p.options as INodeProperties[]) {
-				if (o.name === 'limit') expect(o.default).toBe(50);
-			}
-		}
+		const limits = props.filter(
+			(p) =>
+				p.name === 'limit' &&
+				ADS_RESOURCES.includes(p.displayOptions?.show?.resource?.[0] as string),
+		);
+		expect(limits.length).toBeGreaterThan(0);
+		for (const limit of limits) expect(limit.default).toBe(50);
 	});
 });
 

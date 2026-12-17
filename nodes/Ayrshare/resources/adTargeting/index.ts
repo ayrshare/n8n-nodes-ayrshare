@@ -24,8 +24,9 @@ export const AD_TARGETING_NETWORKS: Record<string, AdNetwork[]> = {
 const show = adsShow(RESOURCE);
 
 // Facebook and Instagram name each search's list (interests, cities, regions);
-// the other networks call it `results`. City and region searches return one page of up to
-// 100 on TikTok and YouTube, so Limit is sent as the page size and capped there.
+// the other networks call it `results`. City and region searches return one page
+// with no cursor, and every network takes a page size, so Limit is sent as the
+// page size, capped at 100, the most TikTok and YouTube return.
 const SEARCH_PAGE = { param: 'limit', max: 100 };
 
 export const adTargetingDescription: INodeProperties[] = [

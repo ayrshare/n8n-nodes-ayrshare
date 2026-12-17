@@ -109,8 +109,9 @@ export function adsReadOperation(
 
 /**
  * Asks for the largest page on networks that take a page size but return no
- * cursor, so Return All gets every result there is. The other networks of the
- * operation don't take a page size, so it isn't sent to them.
+ * cursor, so Return All gets as many results as the API gives in one request.
+ * The other networks of the operation don't take a page size, so it isn't sent
+ * to them.
  */
 export function largestPageOn(networks: AdNetwork[], max: number): PreSend {
 	return async function (this: IExecuteSingleFunctions, requestOptions: IHttpRequestOptions) {
