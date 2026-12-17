@@ -14,7 +14,7 @@ Initial release: 95 operations across 18 resources.
 - **Profile**: Create, Create Link Session, Delete, Generate JWT URL (deprecated), Get Link Session, Get Many, Revoke Link Session, Unlink Social Network, Update
 - **User**: Get, Get Details for All Profiles, Get Lookups, Get Pinterest Boards, Get WhatsApp Profile, Update Google Business Profile, Update WhatsApp Profile
 - **Auto-Schedule**: Delete, Get Pending, List, Set
-- **Automation**: Create, Delete, Get, Get Activity, Get Many, Update
+- **Automation**: Create, Delete, Get, Get Activity, Get Many, Update, on Instagram and Facebook Pages
 - **Brand**: Get by User, Search Keyword, Search Pages
 - **Generation**: Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate
 - **Hashtag**: Auto Add, Check Banned, Recommend, Search

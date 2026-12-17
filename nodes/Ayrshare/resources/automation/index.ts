@@ -26,7 +26,7 @@ export const automationDescription: INodeProperties[] = [
 				name: 'Create',
 				value: 'create',
 				action: 'Create an automation',
-				description: 'Create a direct-message automation (Instagram, Business plan)',
+				description: 'Create a direct-message automation (Instagram or Facebook Page, Business plan)',
 				routing: {
 					request: {
 						method: 'POST',
@@ -139,8 +139,12 @@ export const automationDescription: INodeProperties[] = [
 		type: 'options',
 		required: true,
 		default: 'instagram',
-		options: [{ name: 'Instagram', value: 'instagram' }],
-		description: 'The social network the automation runs on. Currently only Instagram is supported.',
+		options: [
+			{ name: 'Facebook', value: 'facebook' },
+			{ name: 'Instagram', value: 'instagram' },
+		],
+		description:
+			'The social network the automation runs on. Facebook means the linked Facebook Page, and supports the comment_keyword, dm_keyword and dm_reaction triggers.',
 		displayOptions: {
 			show: {
 				resource: ['automation'],
@@ -181,7 +185,7 @@ export const automationDescription: INodeProperties[] = [
 		required: true,
 		default: '[]',
 		description:
-			'Array of trigger objects, e.g. [{"type":"comment_keyword","postId":"all","keywords":["LINK"]}]. A comment_keyword trigger needs a postId: the Instagram media ID (the social ID in a post\'s postIds entry, not the Ayrshare post ID), or "all" for every post. See the Ayrshare automations documentation.',
+			'Array of trigger objects, e.g. [{"type":"comment_keyword","postId":"all","keywords":["LINK"]}]. A comment_keyword trigger needs a postId: the Instagram media ID or Facebook post ID (the social ID in a post\'s postIds entry, not the Ayrshare post ID), or "all" for every post. See the Ayrshare automations documentation.',
 		displayOptions: {
 			show: {
 				resource: ['automation'],
@@ -264,7 +268,10 @@ export const automationDescription: INodeProperties[] = [
 				name: 'platform',
 				type: 'options',
 				default: 'instagram',
-				options: [{ name: 'Instagram', value: 'instagram' }],
+				options: [
+					{ name: 'Facebook', value: 'facebook' },
+					{ name: 'Instagram', value: 'instagram' },
+				],
 				description: 'Only return automations for this platform',
 				routing: {
 					send: {
