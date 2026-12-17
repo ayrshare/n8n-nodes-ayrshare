@@ -181,7 +181,7 @@ export const automationDescription: INodeProperties[] = [
 		required: true,
 		default: '[]',
 		description:
-			'Array of trigger objects, e.g. [{"type":"comment_keyword","postId":"all","keywords":["LINK"]}]. A comment_keyword trigger needs a postId: a post ID, or "all" for every post. See the Ayrshare automations documentation.',
+			'Array of trigger objects, e.g. [{"type":"comment_keyword","postId":"all","keywords":["LINK"]}]. A comment_keyword trigger needs a postId: the Instagram media ID (the post's social ID, in its postIds entry, not the Ayrshare post ID), or "all" for every post. See the Ayrshare automations documentation.',
 		displayOptions: {
 			show: {
 				resource: ['automation'],
