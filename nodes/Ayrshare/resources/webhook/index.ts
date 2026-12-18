@@ -1,11 +1,17 @@
 import type { IDataObject, INodeProperties } from 'n8n-workflow';
-import { joinKeyedLists, paginateList, returnAllFields } from '../listOutput';
+import { joinKeyedLists, paginateList, returnAllFields, type ListConfig } from '../listOutput';
 
 // GET /hook/webhook lists every webhook under `webhooks` with All Webhooks on.
 // Otherwise it returns one object of the profile's webhook URLs, kept as one item.
 function webhookList(body: IDataObject): unknown[] {
 	return Array.isArray(body.webhooks) ? body.webhooks : [body];
 }
+
+const WEBHOOK_LIST: ListConfig = {
+	results: webhookList,
+	// a profile with no webhooks gets HTTP 400, code 214
+	noResults: (body) => body.code === 214,
+};
 
 const showOnlyForWebhook = {
 	resource: ['webhook'],
@@ -67,7 +73,7 @@ export const webhookDescription: INodeProperties[] = [
 						paginate: true,
 					},
 					operations: {
-						pagination: paginateList({ results: webhookList }),
+						pagination: paginateList(WEBHOOK_LIST),
 					},
 				},
 			},

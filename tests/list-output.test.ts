@@ -685,6 +685,11 @@ const EMPTY: Array<[string, string, unknown]> = [
 	['autoSchedule', 'list', new HttpError(400, { status: 'error', code: 192 })],
 	['brand', 'searchPages', new HttpError(404, { linkedin: [] })],
 	['webhook', 'getHistory', {}],
+	[
+		'webhook',
+		'list',
+		new HttpError(400, { status: 'error', code: 214, message: 'No webhooks found.' }),
+	],
 	['message', 'getAll', { status: 'success', messages: [] }],
 	['review', 'getAll', { gmb: [] }],
 	['feed', 'getAll', { status: 'success' }],
