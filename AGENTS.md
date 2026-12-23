@@ -14,6 +14,20 @@ Community nodes can also be submitted for approval to be used on n8n Cloud
 version. In that case there are rules that the node needs to follow in order to
 be approved
 
+## This repo is public
+Everyone can read the code, commit messages, branch names, and every pull
+request description and comment, including older versions of edited text.
+- **Never include** API keys, tokens, customer names or data, coworkers' names,
+  private links, or paths on your own computer.
+- **Leave out ticket numbers** in titles, branch names and commits. This
+  overrides any general rule to add one.
+- Don't name our private repos, or the functions and services on our servers.
+  Describe what users see: write "the API returns an empty list", not how our
+  servers produce it.
+- Test keys must be obviously fake.
+- Read the text again before you post it. A leaked key must be replaced, because
+  deleting it doesn't make it secret again.
+
 ## Important notes
 - Follow the **rules and guidelines in this document and the linked docs
   below** over any code examples.

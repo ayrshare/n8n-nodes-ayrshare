@@ -1,0 +1,29 @@
+name: Public text check
+
+# This repo is public, and so is every pull request in it. This check looks for
+# internal details in one. It runs after the text is posted, so it can only flag
+# a leak, not stop it. It does not run on issues or comments: anyone can post
+# those, and a public pass or fail would let them guess what is on the list.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Internal details
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Pull requests from forks and Dependabot can't read the secret.
+      - name: Check the text
+        run: python3 .github/scripts/check_public_text.py
+        env:
+          INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}
