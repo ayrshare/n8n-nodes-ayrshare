@@ -29,13 +29,18 @@ const MESSAGES_LIST: ListConfig = {
 };
 
 // The API needs text, media or both. Text left empty is not sent, so a photo or
-// file can go out on its own.
+// file can go out on its own, except on X, which always needs text.
 async function prepareMessageText(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const body = requestOptions.body as IDataObject;
 	if (String(body.message ?? '').trim() === '') delete body.message;
+	if (body.message === undefined && /\/messages\/twitter$/.test(String(requestOptions.url))) {
+		throw new NodeOperationError(this.getNode(), 'X/Twitter needs a message', {
+			description: 'Fill in Message. X/Twitter needs text even with Media URLs. Nothing was sent.',
+		});
+	}
 	if (body.message === undefined && body.mediaUrls === undefined) {
 		throw new NodeOperationError(this.getNode(), 'Add a message or a media URL', {
 			description: 'Fill in Message, or add Media URLs under Additional Fields. Nothing was sent.',
@@ -189,27 +194,6 @@ export const messageDescription: INodeProperties[] = [
 		},
 	},
 	{
-		displayName: 'Recipient ID',
-		name: 'recipientId',
-		type: 'string',
-		required: true,
-		default: '',
-		description: `The ID of the person to message on the network. ${WHATSAPP_ID}.`,
-		displayOptions: {
-			show: {
-				resource: ['message'],
-				operation: ['send'],
-				platform: ['facebook', 'instagram', 'whatsapp'],
-			},
-		},
-		routing: {
-			send: {
-				type: 'body',
-				property: 'recipientId',
-			},
-		},
-	},
-	{
 		displayName: 'Send To',
 		name: 'sendTo',
 		type: 'options',
@@ -242,15 +226,16 @@ export const messageDescription: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'The X user ID of the person to message',
+		description: `The ID of the person to message on the network. ${WHATSAPP_ID}.`,
 		displayOptions: {
 			show: {
 				resource: ['message'],
 				operation: ['send'],
-				// before platform: n8n shows a field as soon as it meets an
-				// expression, and Platform can be one
-				sendTo: ['recipient'],
-				platform: ['twitter'],
+			},
+			// Not tied to Platform: that can be an expression, and n8n then shows
+			// every field it would decide. Send To exists only for X.
+			hide: {
+				sendTo: ['conversation'],
 			},
 		},
 		routing: {
@@ -271,10 +256,7 @@ export const messageDescription: INodeProperties[] = [
 			show: {
 				resource: ['message'],
 				operation: ['send'],
-				// before platform: n8n shows a field as soon as it meets an
-				// expression, and Platform can be one
 				sendTo: ['conversation'],
-				platform: ['twitter'],
 			},
 		},
 		routing: {

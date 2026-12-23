@@ -4,6 +4,7 @@ import type {
 	IDataObject,
 	IExecuteSingleFunctions,
 	IHttpRequestOptions,
+	INodeParameters,
 	INodeProperties,
 	INodePropertyOptions,
 } from 'n8n-workflow';
@@ -426,14 +427,24 @@ describe('RSS Feed linked account IDs', () => {
 describe('Message', () => {
 	const collection = (op: string) =>
 		fields('message', op).find((f) => f.name === 'additionalFields')!.options as INodeProperties[];
-	const sendFields = (platform: string, sendTo?: string) =>
-		fields('message', 'send').filter((f) => {
-			const show = f.displayOptions!.show!;
-			return (
-				(!show.platform || show.platform.includes(platform)) &&
-				(!show.sendTo || show.sendTo.includes(sendTo ?? ''))
-			);
-		});
+	// what n8n shows for Send with these settings, and what it reports as missing
+	const sendNode = (parameters: INodeParameters) => ({
+		id: '1',
+		name: 'Ayrshare',
+		type: 'n8n-nodes-ayrshare.ayrshare',
+		typeVersion: 1,
+		position: [0, 0] as [number, number],
+		parameters: { resource: 'message', operation: 'send', message: 'Hi', ...parameters },
+	});
+	const targets = (parameters: INodeParameters) => {
+		const node = sendNode(parameters);
+		return props
+			.filter((p) => NodeHelpers.displayParameter(node.parameters, p, node, null))
+			.map((p) => p.name)
+			.filter((name) => name === 'recipientId' || name === 'conversationId');
+	};
+	const issues = (parameters: INodeParameters) =>
+		NodeHelpers.getNodeParametersIssues(props, sendNode(parameters), null)?.parameters ?? {};
 
 	it('sends text, media or both, and leaves empty text out', async () => {
 		const run = (body: IDataObject) => runPreSend('message', 'send', body, '/messages/whatsapp');
@@ -472,52 +483,45 @@ describe('Message', () => {
 		expect(body.message).toBe(' Hi\n');
 	});
 
-	it('asks for exactly one target: a recipient, or on X a conversation', () => {
-		const targets = (platform: string, sendTo?: string) =>
-			sendFields(platform, sendTo)
-				.map((f) => f.routing?.send?.property)
-				.filter((p) => p === 'recipientId' || p === 'conversationId');
-		for (const platform of ['facebook', 'instagram', 'whatsapp']) {
-			expect(targets(platform)).toEqual(['recipientId']);
-			expect(sendFields(platform).map((f) => f.name)).not.toContain('sendTo');
-		}
-		expect(targets('twitter', 'recipient')).toEqual(['recipientId']);
-		expect(targets('twitter', 'conversation')).toEqual(['conversationId']);
+	it('needs text on X, even with media', async () => {
+		const body = () => ({ recipientId: '1', message: '', mediaUrls: ['https://a.b/c.png'] });
+		await expect(runPreSend('message', 'send', body(), '/messages/twitter')).rejects.toThrow(
+			'X/Twitter needs a message',
+		);
+		for (const network of ['facebook', 'instagram', 'whatsapp'])
+			expect(await runPreSend('message', 'send', body(), `/messages/${network}`)).not.toHaveProperty('message');
+	});
+
+	const EXPRESSION = '={{ $json.network }}';
+
+	it.each([
+		['facebook', undefined, 'recipientId'], // as saved by 0.1.0, with no Send To
+		['instagram', undefined, 'recipientId'],
+		['whatsapp', undefined, 'recipientId'],
+		['twitter', undefined, 'recipientId'],
+		['twitter', 'recipient', 'recipientId'],
+		['twitter', 'conversation', 'conversationId'],
+		[EXPRESSION, undefined, 'recipientId'],
+		[EXPRESSION, 'recipient', 'recipientId'],
+		[EXPRESSION, 'conversation', 'conversationId'],
+	])('Platform %s with Send To %s asks only for %s', (platform, sendTo, target) => {
+		const parameters = { platform, ...(sendTo && { sendTo }) };
+		expect(targets(parameters)).toEqual([target]);
+		expect(Object.keys(issues(parameters))).toEqual([target]);
+		expect(issues({ ...parameters, [target]: '1' })).toEqual({});
+	});
+
+	it('asks for the recipient again after switching from an X conversation to another network', () => {
+		// n8n saves a node through getNodeParameters, which drops hidden fields
+		const node = sendNode({ platform: 'facebook', sendTo: 'conversation', conversationId: 'c' });
+		const saved = NodeHelpers.getNodeParameters(props, node.parameters, true, false, node, null)!;
+		expect(saved).not.toHaveProperty('sendTo');
+		expect(targets(saved)).toEqual(['recipientId']);
+	});
+
+	it('offers Send To only for X, and messages a person by default', () => {
 		const sendTo = fields('message', 'send').find((f) => f.name === 'sendTo')!;
-		expect(sendTo.default).toBe('recipient');
-	});
-
-	it('does not ask for a conversation when Platform is an expression', () => {
-		const node = {
-			name: 'Ayrshare',
-			type: 'n8n-nodes-ayrshare.ayrshare',
-			typeVersion: 1,
-			position: [0, 0] as [number, number],
-			id: '1',
-			parameters: {
-				resource: 'message',
-				operation: 'send',
-				platform: '={{ $json.network }}',
-				sendTo: 'recipient',
-				recipientId: '1',
-				message: 'Hi',
-			},
-		};
-		const shown = props
-			.filter((p) => NodeHelpers.displayParameter(node.parameters, p, node, null))
-			.map((p) => p.name);
-		expect(shown).toContain('recipientId');
-		expect(shown).not.toContain('conversationId');
-	});
-
-	it('covers every platform the API sends to, so none is left without a target', () => {
-		const platforms = (
-			fields('message', 'send').find((f) => f.name === 'platform')!
-				.options as INodePropertyOptions[]
-		).map((o) => String(o.value));
-		expect(platforms).toEqual(['facebook', 'instagram', 'whatsapp', 'twitter']);
-		for (const platform of platforms)
-			expect(sendFields(platform, 'recipient').map((f) => f.name)).toContain('recipientId');
+		expect(sendTo).toMatchObject({ default: 'recipient', displayOptions: { show: { platform: ['twitter'] } } });
 	});
 
 	it('sends a reaction in the shape the API reads, without message or media', () => {

@@ -3,7 +3,7 @@
 ## 0.1.1
 
 - **Message → React** (new): add or remove an emoji reaction on a WhatsApp message
-- **Message → Send**: Message can be left empty when Media URLs are set, so you can send a photo or file on its own. A send with neither stops before it is sent. On X/Twitter, Send To can reply in an existing conversation
+- **Message → Send**: Message can be left empty when Media URLs are set, so you can send a photo or file on its own. A send with neither, or to X/Twitter without text, stops before it is sent. On X/Twitter, Send To can reply in an existing conversation
 - **Message → Get Many**: new Direction (sent or received) and Status (active or archived) filters
 - **Linked Account ID** on Message → Get Many, React, Send and Update Status, for profiles with several accounts on one network
 - Recipient ID and Conversation ID explain what to use for people who hide their WhatsApp number
