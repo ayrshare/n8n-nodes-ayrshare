@@ -196,5 +196,6 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
+- **0.1.2**: Post Text is hidden when Random Post Text is on.
 - **0.1.1**: WhatsApp reactions, media without text, replies in an X conversation, a linked account for messages, and filters for Message Get Many. 108 operations across 23 resources.
 - **0.1.0**: initial release. 107 operations across 23 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.

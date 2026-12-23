@@ -111,6 +111,41 @@ describe('new operations', () => {
 });
 
 describe('Post Create body', () => {
+	describe('Post Text and Random Post Text', () => {
+		const node = (parameters: INodeParameters) => ({
+			id: '1',
+			name: 'Ayrshare',
+			type: 'n8n-nodes-ayrshare.ayrshare',
+			typeVersion: 1,
+			position: [0, 0] as [number, number],
+			parameters: { resource: 'post', operation: 'create', platforms: ['bluesky'], ...parameters },
+		});
+		const missing = (parameters: INodeParameters) =>
+			Object.keys(NodeHelpers.getNodeParametersIssues(props, node(parameters), null)?.parameters ?? {});
+		const saved = (parameters: INodeParameters) =>
+			NodeHelpers.getNodeParameters(props, node(parameters).parameters, true, false, node(parameters), null)!;
+
+		it('needs text unless random text is on', () => {
+			expect(missing({})).toEqual(['post']);
+			expect(missing({ additionalFields: {} })).toEqual(['post']);
+			expect(missing({ additionalFields: { randomPost: false } })).toEqual(['post']);
+			expect(missing({ additionalFields: { randomMediaUrl: true } })).toEqual(['post']);
+			expect(missing({ additionalFields: { randomPost: true } })).toEqual([]);
+			expect(missing({ post: 'Hi' })).toEqual([]);
+		});
+
+		it('stays valid once saved with the empty default, and never drops text the user typed', () => {
+			expect(missing(saved({ additionalFields: { randomPost: true } }))).toEqual([]);
+			for (const randomPost of [true, false, '={{ $json.test }}'])
+				expect(saved({ post: 'Hi', additionalFields: { randomPost } })).toHaveProperty('post', 'Hi');
+		});
+
+		it('sends random text without a post field', async () => {
+			const result = await runPost({ platforms: ['bluesky'], randomPost: true });
+			expect(result.body).toEqual({ platforms: ['bluesky'], randomPost: true });
+		});
+	});
+
 	it('sends YouTube and Reddit fields inside their options objects', () => {
 		const options = fields('post', 'create').find((f) => f.name === 'additionalFields')!
 			.options as INodeProperties[];

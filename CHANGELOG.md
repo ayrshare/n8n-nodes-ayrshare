@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- **Post → Create**: turning on Random Post Text hides Post Text, so you no longer have to fill in text that isn't used
+- **Linked Account ID** help text says that it is always needed when multi-account linking is on
+
 ## 0.1.1
 
 - **Message → React** (new): add or remove an emoji reaction on a WhatsApp message

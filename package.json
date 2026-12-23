@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-ayrshare",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "n8n community node for the Ayrshare Social Media API: publish, schedule, and manage posts across 13+ social networks",
 	"license": "MIT",
 	"homepage": "https://www.ayrshare.com/docs/packages-guides/n8n",
