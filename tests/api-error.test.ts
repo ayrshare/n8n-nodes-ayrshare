@@ -628,13 +628,50 @@ describe('errors about keys name the n8n field, not the request header', () => {
 			"X/Twitter operations require your own API credentials. Send your X app's Client ID and Client Secret in the X-Twitter-OAuth2-Client-Id and X-Twitter-OAuth2-Client-Secret headers.";
 		const alone = describeError({ code: 419, message });
 		const nested = describeError({ errors: [{ platform: 'twitter', code: 419, message }] });
-		for (const error of [alone, nested])
+		for (const error of [alone, nested]) {
 			expect(error.message).toContain(
 				'in the X/Twitter OAuth 2.0 Client ID and X/Twitter OAuth 2.0 Client Secret fields of the Ayrshare credential.',
 			);
+			expect(error.description).toContain('one full pair of your own X app keys');
+		}
+		expect(nested.message).toMatch(/^twitter: /);
 		expect(
 			describeError({ code: 419, message: 'Please provide your keys in the request headers.' }).message,
 		).toBe('Please provide your keys in the Ayrshare credential.');
+	});
+
+	it('gives the advice once when a post fails on X and on another network', () => {
+		const x = { platform: 'twitter', code: 419, message: 'X needs keys' };
+		const instagram = { platform: 'instagram', code: 138, message: 'Bad image' };
+		const advice = /one full pair of your own X app keys/g;
+		for (const body of [
+			{ errors: [instagram, x] },
+			{ errors: [x, instagram], twitter: { status: 'error', ...x } },
+			{ code: 419, message: 'X needs keys', errors: [x, instagram] },
+		]) {
+			const error = describeError(body);
+			expect(error.description).toContain('twitter: X needs keys. (code 419)');
+			expect(error.description).toContain('instagram: Bad image. (code 138)');
+			expect(error.description.match(advice)).toHaveLength(1);
+			expect(error.summary.match(advice)).toHaveLength(1);
+			expect(error.description).toMatch(/HTTP 400$/);
+		}
+		expect(describeError({ errors: [instagram] }).description).toBe('HTTP 400');
+	});
+
+	it('shows why a post sent with a Profile Key failed', () => {
+		const post = (errors: IDataObject[]) => ({ status: 'error', errors, postIds: [], id: 'abc' });
+		const instagram = { platform: 'instagram', code: 156, message: 'Instagram is not linked' };
+		const x = { platform: 'twitter', code: 419, message: 'X needs keys' };
+		const one = describeError({ posts: [post([instagram])] });
+		expect(one.message).toBe('instagram: Instagram is not linked. (code 156)');
+		const two = describeError({ posts: [post([instagram, x])] });
+		expect(two.message).toBe('instagram: Instagram is not linked. (code 156) (and 1 more error)');
+		expect(two.description).toContain('twitter: X needs keys. (code 419)');
+		expect(two.description).toContain('one full pair of your own X app keys');
+		// an entry that failed as a whole
+		const whole = describeError({ posts: [{ status: 'error', code: 137, message: 'Duplicate' }] });
+		expect(whole.message).toBe('Duplicate. (code 137)');
 	});
 
 	it('asks for the older X pair for keyword search', () => {

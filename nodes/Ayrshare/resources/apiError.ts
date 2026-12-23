@@ -158,30 +158,44 @@ function describe(error: IDataObject, prefix?: string): string | undefined {
 /**
  * The errors inside an Ayrshare response, each as one line: the response's own
  * error, the per-platform errors of an `errors` list, and errors keyed by
- * platform or under a list key such as `history`, alone or in a list.
+ * platform or under a list key such as `history`, alone or in a list. Their
+ * error codes are added to `codes`.
  */
-export function collectErrors(body: unknown): string[] {
+export function collectErrors(body: unknown, codes = new Set<string>()): string[] {
 	if (!isObject(body)) return [];
 	// a Set, because the API can send one error both keyed and in `errors`
 	const lines = new Set<string>();
-	const add = (line: string | undefined) => line && lines.add(line);
+	const add = (error: IDataObject, prefix?: string) => {
+		const line = describe(error, prefix);
+		if (line) lines.add(line);
+		const code = text(error.code);
+		if (code) codes.add(code);
+	};
 	const nested = Array.isArray(body.errors) ? body.errors : [];
 	for (const error of nested) {
 		if (!isObject(error)) continue;
-		add(describe(error, text(error.platform) ?? text(error.id)));
+		add(error, text(error.platform) ?? text(error.id));
 	}
 	for (const [key, value] of Object.entries(body)) {
 		if (key === 'errors') continue;
 		// a list keyed by platform, one entry per item, as Comment Delete sends
 		if (Array.isArray(value)) {
-			for (const error of value) if (isApiError(error)) add(describe(error, key));
+			for (const error of value) {
+				if (!isApiError(error)) continue;
+				// a post sent with a Profile Key comes back in a `posts` list, and
+				// each entry lists its own errors
+				const name = key === 'posts' ? undefined : key;
+				add(error, text(error.platform) ?? name);
+				const inner = Array.isArray(error.errors) ? error.errors : [];
+				for (const item of inner) if (isObject(item)) add(item, text(item.platform) ?? name);
+			}
 			continue;
 		}
 		if (!isApiError(value)) continue;
-		add(describe(value, key));
+		add(value, key);
 		// a platform's block can list its own errors
 		const inner = Array.isArray(value.errors) ? value.errors : [];
-		for (const error of inner) if (isObject(error)) add(describe(error, key));
+		for (const error of inner) if (isObject(error)) add(error, key);
 	}
 	return [...lines];
 }
@@ -199,7 +213,8 @@ export function describeApiError(
 	// plain-text body is cut only after its secrets are gone
 	const clean = redactBody(body, secrets);
 	const own = isObject(clean) ? clean : undefined;
-	const nested = collectErrors(clean);
+	const nestedCodes = new Set<string>();
+	const nested = collectErrors(clean, nestedCodes);
 	const keyError = KEY_ERRORS[text(own?.code) ?? ''];
 	let message = keyError?.title ?? text(own?.message);
 	// with several errors and no message of the response's own, the first error
@@ -223,6 +238,11 @@ export function describeApiError(
 	const details = keyError?.hideDetails ? undefined : detailsOf(own);
 	if (details && details !== message) lines.push(details);
 	for (const line of nested) if (line !== message) lines.push(line);
+	// what to do about a key that only some of the networks reported, once each
+	for (const nestedCode of nestedCodes) {
+		const fix = KEY_ERRORS[nestedCode]?.fix;
+		if (fix && !lines.includes(fix)) lines.push(fix);
+	}
 	const code = own?.code !== undefined ? `Ayrshare error code ${text(own.code)}, ` : '';
 	lines.push(`${code}HTTP ${statusCode}`);
 
