@@ -140,9 +140,17 @@ describe('Post Create body', () => {
 				expect(saved({ post: 'Hi', additionalFields: { randomPost } })).toHaveProperty('post', 'Hi');
 		});
 
-		it('sends random text without a post field', async () => {
-			const result = await runPost({ platforms: ['bluesky'], randomPost: true });
-			expect(result.body).toEqual({ platforms: ['bluesky'], randomPost: true });
+		it('sends typed text only while random text is off', () => {
+			// n8n sends a field only when displayParameter says it is shown
+			const sent = (randomPost: boolean) => {
+				const n = node({ post: 'Hi', additionalFields: { randomPost } });
+				return props
+					.filter((p) => p.routing?.send && NodeHelpers.displayParameter(n.parameters, p, n, null))
+					.map((p) => p.routing!.send!.property);
+			};
+			expect(sent(true)).toContain('platforms');
+			expect(sent(true)).not.toContain('post');
+			expect(sent(false)).toContain('post');
 		});
 	});
 
