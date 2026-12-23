@@ -1,0 +1,34 @@
+name: Public text check (comments)
+
+# Looks for internal details in issues, comments and reviews. See public-text.yml.
+on:
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    name: Internal details in comments
+    # Bots only see what is already in the repo.
+    if: github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      # Secrets are never given to reviews on pull requests from forks.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the text
+        run: python3 .github/scripts/check_public_text.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTERNAL_TERMS: ${{ secrets.INTERNAL_TERMS }}

@@ -1,19 +1,13 @@
 name: Public text check
 
-# This repo is public, and so is every description, comment and commit in it.
-# This check looks for internal details in them. It runs after the text is
-# posted, so it can only flag a leak, not stop one.
+# This repo is public, and so is every description and commit in it. This check
+# looks for internal details in a pull request. It runs after the text is posted,
+# so it can only flag a leak, not stop one. public-text-comments.yml does the
+# same for comments. They are separate so that a comment's result, or a skipped
+# run, never replaces the pull request's own result.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
-  pull_request_review:
-    types: [submitted, edited]
-  pull_request_review_comment:
-    types: [created, edited]
-  issues:
-    types: [opened, edited]
-  issue_comment:
-    types: [created, edited]
 
 permissions:
   contents: read
@@ -22,12 +16,9 @@ permissions:
 jobs:
   check:
     name: Internal details
-    # Bots only see what is already in the repo.
-    if: github.event.sender.type != 'Bot'
     runs-on: ubuntu-latest
     steps:
-      # The default branch on issue and comment events, the pull request's merge
-      # commit otherwise. Secrets are never given to pull requests from forks.
+      # Secrets are never given to pull requests from forks.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
