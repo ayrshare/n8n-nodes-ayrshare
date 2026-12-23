@@ -66,7 +66,7 @@ export class AyrshareApi implements ICredentialType {
 		{
 			// plain text: n8n removes line breaks and bold here
 			displayName:
-				'Using X/Twitter? Fill in one full pair: the OAuth 2.0 Client ID and Client Secret (recommended), or the OAuth 1.0a API Key and API Secret (deprecated). X requests fail without one. Not using X/Twitter? Leave these fields empty.',
+				'Using X/Twitter? Fill in one full pair: the OAuth 2.0 Client ID and Client Secret (recommended), or the OAuth 1.0a API Key and API Secret (deprecated). If your X account is linked with OAuth 2.0, use the OAuth 2.0 pair. X requests fail without a full pair. Not using X/Twitter? Leave these fields empty.',
 			name: 'twitterKeysNotice',
 			type: 'notice',
 			default: '',

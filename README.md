@@ -75,7 +75,7 @@ You need an Ayrshare account and API key.
 | **X/Twitter OAuth 2.0 Client ID**, **X/Twitter OAuth 2.0 Client Secret** | `X-Twitter-OAuth2-Client-Id`, `X-Twitter-OAuth2-Client-Secret` | Your app's OAuth 2.0 Client ID and Client Secret. Use this pair. Apps created on or after December 1, 2026 can only use this one. |
 | **X/Twitter OAuth 1.0a API Key (Deprecated)**, **X/Twitter OAuth 1.0a API Secret (Deprecated)** | `X-Twitter-OAuth1-Api-Key`, `X-Twitter-OAuth1-Api-Secret` | The older OAuth 1.0a API Key (Consumer Key) and API Secret. For posting, works until March 31, 2027, when X turns OAuth 1.0a off, and only for apps created before December 1, 2026. Keyword search still needs it. |
 
-Empty fields are never sent. Fill in one full pair to use X: with no pair, X requests fail with error 419. With only half of a pair, every request fails with error 419, not only X requests. If you don't use X, leave all four fields empty.
+Empty fields are never sent. Fill in one full pair to use X. If your X account is linked with OAuth 2.0, use the OAuth 2.0 pair. With no pair, X requests fail with error 419. With only half of a pair, every request fails with error 419, not only X requests. If you don't use X, leave all four fields empty.
 
 If both pairs are set, both are sent. X accounts linked with the Client ID and Secret use them, but X accounts still on the API Key pair keep using it and do not move to OAuth 2.0.
 
