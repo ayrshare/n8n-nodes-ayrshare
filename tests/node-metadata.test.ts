@@ -510,7 +510,13 @@ describe('message resource', () => {
 	it('Get Many pages with Return All instead of a manual cursor or Limit field', () => {
 		const extra = fieldsFor('message', 'getAll').find((f) => f.name === 'additionalFields')!;
 		const options = extra.options as INodeProperties[];
-		expect(options.map((o) => o.name)).toEqual(['conversationId', 'conversationsOnly']);
+		expect(options.map((o) => o.name)).toEqual([
+			'conversationId',
+			'conversationsOnly',
+			'direction',
+			'linkedAccountId',
+			'status',
+		]);
 		expect(fieldsFor('message', 'getAll').map((f) => f.name)).toContain('returnAll');
 	});
 	it('Update Status sends only the values the API accepts (active or archived)', () => {
@@ -818,12 +824,12 @@ describe('profile generate JWT URL (deprecated)', () => {
 });
 
 describe('operation count', () => {
-	it('matches the 107 operations across 23 resources listed in the README and CHANGELOG', () => {
+	it('matches the 108 operations across 23 resources listed in the README and CHANGELOG', () => {
 		const ops = props.filter((p) => p.name === 'operation');
 		expect(ops).toHaveLength(23);
-		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(107);
+		expect(ops.reduce((n, p) => n + (p.options?.length ?? 0), 0)).toBe(108);
 		for (const text of [readmeText, changelogText]) {
-			expect(text).toContain('107 operations across 23 resources');
+			expect(text).toContain('108 operations across 23 resources');
 			expect(text).not.toMatch(/\b(8[02]|9[45]) operations/);
 		}
 	});

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+- **Message → React** (new): add or remove an emoji reaction on a WhatsApp message
+- **Message → Send**: Message can be left empty when Media URLs are set, so you can send a photo or file on its own. A send with neither stops before it is sent. On X/Twitter, Send To can reply in an existing conversation
+- **Message → Get Many**: new Direction (sent or received) and Status (active or archived) filters
+- **Linked Account ID** on Message → Get Many, React, Send and Update Status, for profiles with several accounts on one network
+- Recipient ID and Conversation ID explain what to use for people who hide their WhatsApp number
+- README: how to install the node before n8n verifies it, and what WhatsApp needs
+
+108 operations across 23 resources.
+
 ## 0.1.0
 
 Initial release: 107 operations across 23 resources.

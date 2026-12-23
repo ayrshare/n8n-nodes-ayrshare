@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NodeHelpers } from 'n8n-workflow';
 import type {
 	IDataObject,
 	IExecuteSingleFunctions,
@@ -419,5 +420,142 @@ describe('RSS Feed linked account IDs', () => {
 		await expect(send('add', 'additionalFields', { linkedAccountIds: '["facebook"]' })).rejects.toThrow(
 			'must be a JSON object',
 		);
+	});
+});
+
+describe('Message', () => {
+	const collection = (op: string) =>
+		fields('message', op).find((f) => f.name === 'additionalFields')!.options as INodeProperties[];
+	const sendFields = (platform: string, sendTo?: string) =>
+		fields('message', 'send').filter((f) => {
+			const show = f.displayOptions!.show!;
+			return (
+				(!show.platform || show.platform.includes(platform)) &&
+				(!show.sendTo || show.sendTo.includes(sendTo ?? ''))
+			);
+		});
+
+	it('sends text, media or both, and leaves empty text out', async () => {
+		const run = (body: IDataObject) => runPreSend('message', 'send', body, '/messages/whatsapp');
+		expect(await run({ recipientId: '1', message: 'Hi' })).toEqual({
+			recipientId: '1',
+			message: 'Hi',
+		});
+		for (const message of ['', '  ', undefined]) {
+			expect(await run({ recipientId: '1', message, mediaUrls: ['https://a.b/c.png'] })).toEqual({
+				recipientId: '1',
+				mediaUrls: ['https://a.b/c.png'],
+			});
+		}
+	});
+
+	it('stops a send with neither text nor media, including an untouched Media URLs field', async () => {
+		for (const mediaUrls of [undefined, [], [[]]]) {
+			await expect(
+				runPreSend(
+					'message',
+					'send',
+					{ recipientId: '1', message: ' ', ...(mediaUrls && { mediaUrls }) } as IDataObject,
+					'/messages/whatsapp',
+				),
+			).rejects.toThrow('Add a message or a media URL');
+		}
+	});
+
+	it('keeps the text as it was typed', async () => {
+		const body = await runPreSend(
+			'message',
+			'send',
+			{ recipientId: '1', message: ' Hi\n' },
+			'/messages/x',
+		);
+		expect(body.message).toBe(' Hi\n');
+	});
+
+	it('asks for exactly one target: a recipient, or on X a conversation', () => {
+		const targets = (platform: string, sendTo?: string) =>
+			sendFields(platform, sendTo)
+				.map((f) => f.routing?.send?.property)
+				.filter((p) => p === 'recipientId' || p === 'conversationId');
+		for (const platform of ['facebook', 'instagram', 'whatsapp']) {
+			expect(targets(platform)).toEqual(['recipientId']);
+			expect(sendFields(platform).map((f) => f.name)).not.toContain('sendTo');
+		}
+		expect(targets('twitter', 'recipient')).toEqual(['recipientId']);
+		expect(targets('twitter', 'conversation')).toEqual(['conversationId']);
+		const sendTo = fields('message', 'send').find((f) => f.name === 'sendTo')!;
+		expect(sendTo.default).toBe('recipient');
+	});
+
+	it('does not ask for a conversation when Platform is an expression', () => {
+		const node = {
+			name: 'Ayrshare',
+			type: 'n8n-nodes-ayrshare.ayrshare',
+			typeVersion: 1,
+			position: [0, 0] as [number, number],
+			id: '1',
+			parameters: {
+				resource: 'message',
+				operation: 'send',
+				platform: '={{ $json.network }}',
+				sendTo: 'recipient',
+				recipientId: '1',
+				message: 'Hi',
+			},
+		};
+		const shown = props
+			.filter((p) => NodeHelpers.displayParameter(node.parameters, p, node, null))
+			.map((p) => p.name);
+		expect(shown).toContain('recipientId');
+		expect(shown).not.toContain('conversationId');
+	});
+
+	it('covers every platform the API sends to, so none is left without a target', () => {
+		const platforms = (
+			fields('message', 'send').find((f) => f.name === 'platform')!
+				.options as INodePropertyOptions[]
+		).map((o) => String(o.value));
+		expect(platforms).toEqual(['facebook', 'instagram', 'whatsapp', 'twitter']);
+		for (const platform of platforms)
+			expect(sendFields(platform, 'recipient').map((f) => f.name)).toContain('recipientId');
+	});
+
+	it('sends a reaction in the shape the API reads, without message or media', () => {
+		expect(operation('message', 'react').routing?.request).toEqual({
+			method: 'POST',
+			url: '/messages/whatsapp',
+		});
+		const react = fields('message', 'react');
+		expect(react.map((f) => f.routing?.send?.property).filter(Boolean)).toEqual([
+			'recipientId',
+			'reaction.messageId',
+			'reaction.emoji',
+		]);
+		const emoji = react.find((f) => f.name === 'emoji')!;
+		expect(emoji.required).toBeUndefined(); // empty removes the reaction
+		expect(collection('react').map((f) => f.name)).toEqual(['linkedAccountId']);
+	});
+
+	it.each([
+		['getAll', 'query'],
+		['send', 'body'],
+		['react', 'body'],
+		['updateStatus', 'body'],
+	])('%s can name the linked account, in the %s', (op, type) => {
+		const field = collection(op).find((f) => f.name === 'linkedAccountId')!;
+		expect(field.routing?.send).toMatchObject({ type, property: 'linkedAccountId' });
+	});
+
+	it('filters Get Many with the names the API reads', () => {
+		const sent = Object.fromEntries(
+			collection('getAll').map((f) => [f.name, f.routing?.send?.property]),
+		);
+		expect(sent).toMatchObject({ direction: 'action', status: 'status' });
+		const values = (name: string) =>
+			(collection('getAll').find((f) => f.name === name)!.options as INodePropertyOptions[]).map(
+				(o) => o.value,
+			);
+		expect(values('direction')).toEqual(['received', 'sent']);
+		expect(values('status')).toEqual(['active', 'archived']);
 	});
 });
