@@ -87,6 +87,53 @@ function sentence(value: string): string {
 	return `${result}.`;
 }
 
+// The API names the request header a key goes in. In n8n the key is a field of
+// the Ayrshare credential, so error text names that field.
+const HEADER_FIELDS: ReadonlyArray<readonly [RegExp, string]> = [
+	[/\bX-Twitter-OAuth2-Client-Id\b/gi, 'X/Twitter Client ID'],
+	[/\bX-Twitter-OAuth2-Client-Secret\b/gi, 'X/Twitter Client Secret'],
+	[/\bX-Twitter-OAuth1-Api-Key\b/gi, 'X/Twitter API Key (Deprecated)'],
+	[/\bX-Twitter-OAuth1-Api-Secret\b/gi, 'X/Twitter API Secret (Deprecated)'],
+];
+
+function headersAsFields(value: string): string {
+	let result = value.replace(/\bin the request headers\b/gi, 'in the Ayrshare credential');
+	for (const [header, field] of HEADER_FIELDS) {
+		result = result.replace(header, field).replace(
+			`${field} headers`,
+			`${field} fields of the Ayrshare credential`,
+		);
+	}
+	return result;
+}
+
+const FIX_X_KEYS =
+	'In n8n, your X app keys go in the Ayrshare credential. Fill in both fields of a pair, or leave both empty.';
+const FIX_X_SEARCH_KEYS =
+	'In n8n, fill in X/Twitter API Key (Deprecated) and X/Twitter API Secret (Deprecated) in the Ayrshare credential.';
+
+/**
+ * What to do in n8n about an error caused by a key, by Ayrshare error code. A
+ * `title` replaces an API message that only makes sense to someone who sets the
+ * headers. The API's own message stays in the error's details.
+ */
+const KEY_ERRORS: Readonly<Record<string, { title?: string; fix: string; hideDetails?: boolean }>> = {
+	'102': {
+		title: "Your Ayrshare API Key isn't valid",
+		fix: 'Open the Ayrshare credential in n8n and paste the API Key from Ayrshare Dashboard → Settings → API Key.',
+		// only the rejected key, which is removed, or a note about the header
+		hideDetails: true,
+	},
+	'144': {
+		title: "The Profile Key isn't valid",
+		fix: 'Check the Profile Key in the Ayrshare credential, or in this node if you set one here. It must belong to the same Ayrshare account as the API Key.',
+	},
+	'419': { fix: FIX_X_KEYS },
+	'421': { fix: FIX_X_KEYS },
+	'423': { fix: FIX_X_KEYS },
+	'431': { title: 'Keyword search needs your own X app keys', fix: FIX_X_SEARCH_KEYS },
+};
+
 /** An error's details: `details`, or `detail`, where the API puts X's own explanation. */
 function detailsOf(error: IDataObject | undefined): string | undefined {
 	return text(error?.details ?? error?.detail);
@@ -153,7 +200,8 @@ export function describeApiError(
 	const clean = redactBody(body, secrets);
 	const own = isObject(clean) ? clean : undefined;
 	const nested = collectErrors(clean);
-	let message = text(own?.message);
+	const keyError = KEY_ERRORS[text(own?.code) ?? ''];
+	let message = keyError?.title ?? text(own?.message);
 	// with several errors and no message of the response's own, the first error
 	// is the title and the description lists them all
 	let titleIsListed = false;
@@ -171,7 +219,8 @@ export function describeApiError(
 	message ??= fallback;
 
 	const lines: string[] = [];
-	const details = detailsOf(own);
+	if (keyError) lines.push(keyError.fix);
+	const details = keyError?.hideDetails ? undefined : detailsOf(own);
 	if (details && details !== message) lines.push(details);
 	for (const line of nested) if (line !== message) lines.push(line);
 	const code = own?.code !== undefined ? `Ayrshare error code ${text(own.code)}, ` : '';
@@ -183,9 +232,9 @@ export function describeApiError(
 	if (message === fallback && summary[summary.length - 1] === `HTTP ${statusCode}`) summary.pop();
 
 	return {
-		message: redactText(message, secrets),
-		description: redactText(lines.join('\n'), secrets),
-		summary: redactText(summary.join('\n'), secrets),
+		message: redactText(headersAsFields(message), secrets),
+		description: redactText(headersAsFields(lines.join('\n')), secrets),
+		summary: redactText(headersAsFields(summary.join('\n')), secrets),
 	};
 }
 

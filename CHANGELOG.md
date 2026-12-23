@@ -3,6 +3,7 @@
 ## 0.1.2
 
 - **Post → Create**: turning on Random Post Text hides Post Text, so you no longer have to fill in text that isn't used
+- **Errors about keys** say which field to fix in n8n, instead of naming the request header. This covers the API Key, the Profile Key and the X app keys, and the test n8n runs when you save the credential
 - **Linked Account ID** help text says that it is always needed when multi-account linking is on
 
 ## 0.1.1

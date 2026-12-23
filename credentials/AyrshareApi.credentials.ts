@@ -186,5 +186,25 @@ export class AyrshareApi implements ICredentialType {
 			baseURL: 'https://api.ayrshare.com/api',
 			url: '/user',
 		},
+		// n8n shows only the HTTP status text of a failed test, such as
+		// "Forbidden", unless a rule gives it a message
+		rules: [
+			{
+				type: 'responseCode',
+				properties: {
+					value: 403,
+					message:
+						"Ayrshare didn't accept these keys. Check the API Key and, if you filled it in, the Profile Key.",
+				},
+			},
+			{
+				type: 'responseCode',
+				properties: {
+					value: 400,
+					message:
+						"Ayrshare didn't accept these keys. If you use X/Twitter, fill in both fields of a pair (Client ID and Client Secret, or API Key and API Secret), or leave both empty.",
+				},
+			},
+		],
 	};
 }

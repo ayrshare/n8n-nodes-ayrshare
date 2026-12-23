@@ -7,6 +7,7 @@ import type {
 	INodePropertyOptions,
 	INodePropertyRouting,
 } from 'n8n-workflow';
+import { AyrshareApi } from '../credentials/AyrshareApi.credentials';
 import { Ayrshare } from '../nodes/Ayrshare/Ayrshare.node';
 import {
 	describeApiError,
@@ -344,7 +345,7 @@ describe('Continue On Fail', () => {
 		const error = await thrown(
 			{
 				status: 'error',
-				code: 102,
+				code: 101,
 				message: 'Bad key',
 				details: `API Key received in header: ${API_KEY}`,
 			},
@@ -572,5 +573,100 @@ describe('credential values in errors', () => {
 			message: 'Hi',
 			description: 'Ayrshare error code 1, HTTP 400',
 		});
+	});
+});
+
+describe('errors about keys name the n8n field, not the request header', () => {
+	const describeError = (body: IDataObject, status = 400) =>
+		describeApiError({ status: 'error', ...body }, status);
+
+	it('explains an invalid API Key', () => {
+		const error = describeError(
+			{
+				code: 102,
+				message:
+					"API Key not valid. Please be sure to send a Header Authorization containing 'Bearer API_KEY'. https://www.ayrshare.com/docs/apis/overview#authorization",
+				details: 'API Key received in header: abcd',
+			},
+			403,
+		);
+		expect(error.message).toBe("Your Ayrshare API Key isn't valid");
+		expect(error.description).toBe(
+			'Open the Ayrshare credential in n8n and paste the API Key from Ayrshare Dashboard → Settings → API Key.\nAyrshare error code 102, HTTP 403',
+		);
+		expect(error.summary).not.toMatch(/header|bearer/i);
+	});
+
+	it('explains an invalid Profile Key and keeps the details', () => {
+		const error = describeError(
+			{
+				code: 144,
+				message: 'The Profile Key is invalid. Please verify correct Profile Key is being used.',
+				details: 'User profile was deleted on 2026-12-01',
+			},
+			403,
+		);
+		expect(error.message).toBe("The Profile Key isn't valid");
+		expect(error.description).toContain('Check the Profile Key in the Ayrshare credential');
+		expect(error.description).toContain('User profile was deleted on 2026-12-01');
+	});
+
+	it('names the missing X field of a half-filled pair', () => {
+		const error = describeError({
+			code: 419,
+			message:
+				'You provided X-Twitter-OAuth2-Client-Id but not X-Twitter-OAuth2-Client-Secret. OAuth 2.0 requires both. Missing: X-Twitter-OAuth2-Client-Secret.',
+		});
+		expect(error.message).toBe(
+			'You provided X/Twitter Client ID but not X/Twitter Client Secret. OAuth 2.0 requires both. Missing: X/Twitter Client Secret.',
+		);
+		expect(error.description).toContain('Fill in both fields of a pair');
+	});
+
+	it('says where the X keys go when none are set, also for one network of several', () => {
+		const message =
+			"X/Twitter operations require your own API credentials. Send your X app's Client ID and Client Secret in the X-Twitter-OAuth2-Client-Id and X-Twitter-OAuth2-Client-Secret headers.";
+		const alone = describeError({ code: 419, message });
+		const nested = describeError({ errors: [{ platform: 'twitter', code: 419, message }] });
+		for (const error of [alone, nested])
+			expect(error.message).toContain(
+				'in the X/Twitter Client ID and X/Twitter Client Secret fields of the Ayrshare credential.',
+			);
+		expect(
+			describeError({ code: 419, message: 'Please provide your keys in the request headers.' }).message,
+		).toBe('Please provide your keys in the Ayrshare credential.');
+	});
+
+	it('asks for the older X pair for keyword search', () => {
+		const error = describeError({ code: 431, message: 'Keyword search requires BYOK' }, 403);
+		expect(error.message).toBe('Keyword search needs your own X app keys');
+		expect(error.description).toContain('X/Twitter API Key (Deprecated)');
+	});
+
+	it('names every key header by the label its credential field has', async () => {
+		const credential = new AyrshareApi();
+		const fields = credential.properties.filter((p) => p.name.startsWith('x'));
+		expect(fields).toHaveLength(4);
+		for (const field of fields) {
+			const sent = await credential.authenticate({ apiKey: 'k', [field.name]: 'v' }, { url: '/' });
+			const header = Object.keys(sent.headers!).find((name) => name.startsWith('X-'))!;
+			expect(describeError({ code: 1, message: `Missing: ${header}` }).message).toBe(
+				`Missing: ${field.displayName}`,
+			);
+		}
+	});
+
+	it('leaves other errors as the API wrote them', () => {
+		const error = describeError({ code: 101, message: 'Missing or incorrect parameters' });
+		expect(error.message).toBe('Missing or incorrect parameters');
+		expect(error.description).toBe('Ayrshare error code 101, HTTP 400');
+	});
+
+	it('gives a clear message when the credential test fails', () => {
+		const rules = new AyrshareApi().test.rules!;
+		expect(rules.map((r) => r.properties)).toEqual([
+			expect.objectContaining({ value: 403, message: expect.stringContaining('Profile Key') }),
+			expect.objectContaining({ value: 400, message: expect.stringContaining('Client Secret') }),
+		]);
 	});
 });
