@@ -618,9 +618,9 @@ describe('errors about keys name the n8n field, not the request header', () => {
 				'You provided X-Twitter-OAuth2-Client-Id but not X-Twitter-OAuth2-Client-Secret. OAuth 2.0 requires both. Missing: X-Twitter-OAuth2-Client-Secret.',
 		});
 		expect(error.message).toBe(
-			'You provided X/Twitter Client ID but not X/Twitter Client Secret. OAuth 2.0 requires both. Missing: X/Twitter Client Secret.',
+			'You provided X/Twitter OAuth 2.0 Client ID but not X/Twitter OAuth 2.0 Client Secret. OAuth 2.0 requires both. Missing: X/Twitter OAuth 2.0 Client Secret.',
 		);
-		expect(error.description).toContain('Fill in both fields of a pair');
+		expect(error.description).toContain('one full pair of your own X app keys');
 	});
 
 	it('says where the X keys go when none are set, also for one network of several', () => {
@@ -630,7 +630,7 @@ describe('errors about keys name the n8n field, not the request header', () => {
 		const nested = describeError({ errors: [{ platform: 'twitter', code: 419, message }] });
 		for (const error of [alone, nested])
 			expect(error.message).toContain(
-				'in the X/Twitter Client ID and X/Twitter Client Secret fields of the Ayrshare credential.',
+				'in the X/Twitter OAuth 2.0 Client ID and X/Twitter OAuth 2.0 Client Secret fields of the Ayrshare credential.',
 			);
 		expect(
 			describeError({ code: 419, message: 'Please provide your keys in the request headers.' }).message,
@@ -640,7 +640,7 @@ describe('errors about keys name the n8n field, not the request header', () => {
 	it('asks for the older X pair for keyword search', () => {
 		const error = describeError({ code: 431, message: 'Keyword search requires BYOK' }, 403);
 		expect(error.message).toBe('Keyword search needs your own X app keys');
-		expect(error.description).toContain('X/Twitter API Key (Deprecated)');
+		expect(error.description).toContain('X/Twitter OAuth 1.0a API Key (Deprecated)');
 	});
 
 	it('names every key header by the label its credential field has', async () => {
@@ -656,6 +656,17 @@ describe('errors about keys name the n8n field, not the request header', () => {
 		}
 	});
 
+	it('tells X/Twitter users which pairs exist, above the fields, and never sends the note', async () => {
+		const credential = new AyrshareApi();
+		const names = credential.properties.map((p) => p.name);
+		const note = credential.properties.find((p) => p.type === 'notice')!;
+		expect(names.indexOf(note.name)).toBe(names.indexOf('xClientId') - 1);
+		expect(note.displayName).toMatch(/OAuth 2\.0.*Client ID and Client Secret/);
+		expect(note.displayName).toMatch(/OAuth 1\.0a.*API Key and API Secret/);
+		const sent = await credential.authenticate({ apiKey: 'k', [note.name]: 'x' }, { url: '/' });
+		expect(sent.headers).toEqual({ Authorization: 'Bearer k' });
+	});
+
 	it('leaves other errors as the API wrote them', () => {
 		const error = describeError({ code: 101, message: 'Missing or incorrect parameters' });
 		expect(error.message).toBe('Missing or incorrect parameters');
@@ -665,7 +676,7 @@ describe('errors about keys name the n8n field, not the request header', () => {
 	it('gives a clear message when the credential test fails', () => {
 		const rules = new AyrshareApi().test.rules!;
 		expect(rules.map((r) => r.properties)).toEqual([
-			expect.objectContaining({ value: 403, message: expect.stringContaining('Profile Key') }),
+			expect.objectContaining({ value: 403, message: expect.stringMatching(/Profile Key.*suspended/) }),
 			expect.objectContaining({ value: 400, message: expect.stringContaining('Client Secret') }),
 		]);
 	});

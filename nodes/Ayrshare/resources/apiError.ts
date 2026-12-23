@@ -90,10 +90,10 @@ function sentence(value: string): string {
 // The API names the request header a key goes in. In n8n the key is a field of
 // the Ayrshare credential, so error text names that field.
 const HEADER_FIELDS: ReadonlyArray<readonly [RegExp, string]> = [
-	[/\bX-Twitter-OAuth2-Client-Id\b/gi, 'X/Twitter Client ID'],
-	[/\bX-Twitter-OAuth2-Client-Secret\b/gi, 'X/Twitter Client Secret'],
-	[/\bX-Twitter-OAuth1-Api-Key\b/gi, 'X/Twitter API Key (Deprecated)'],
-	[/\bX-Twitter-OAuth1-Api-Secret\b/gi, 'X/Twitter API Secret (Deprecated)'],
+	[/\bX-Twitter-OAuth2-Client-Id\b/gi, 'X/Twitter OAuth 2.0 Client ID'],
+	[/\bX-Twitter-OAuth2-Client-Secret\b/gi, 'X/Twitter OAuth 2.0 Client Secret'],
+	[/\bX-Twitter-OAuth1-Api-Key\b/gi, 'X/Twitter OAuth 1.0a API Key (Deprecated)'],
+	[/\bX-Twitter-OAuth1-Api-Secret\b/gi, 'X/Twitter OAuth 1.0a API Secret (Deprecated)'],
 ];
 
 function headersAsFields(value: string): string {
@@ -108,9 +108,9 @@ function headersAsFields(value: string): string {
 }
 
 const FIX_X_KEYS =
-	'In n8n, your X app keys go in the Ayrshare credential. Fill in both fields of a pair, or leave both empty.';
+	"X/Twitter needs one full pair of your own X app keys. In the Ayrshare credential in n8n, fill in the OAuth 2.0 Client ID and Client Secret (recommended), or the OAuth 1.0a API Key and API Secret (deprecated). If you don't use X/Twitter, leave these fields empty.";
 const FIX_X_SEARCH_KEYS =
-	'In n8n, fill in X/Twitter API Key (Deprecated) and X/Twitter API Secret (Deprecated) in the Ayrshare credential.';
+	'In n8n, fill in X/Twitter OAuth 1.0a API Key (Deprecated) and X/Twitter OAuth 1.0a API Secret (Deprecated) in the Ayrshare credential.';
 
 /**
  * What to do in n8n about an error caused by a key, by Ayrshare error code. A

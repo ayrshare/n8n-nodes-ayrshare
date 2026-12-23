@@ -64,7 +64,15 @@ export class AyrshareApi implements ICredentialType {
 				'Optional. Profile Key of a User Profile (Business plan). When set, all calls act on behalf of that profile. Leave empty to act on the primary profile.',
 		},
 		{
-			displayName: 'X/Twitter Client ID',
+			// plain text: n8n removes line breaks and bold here
+			displayName:
+				'Using X/Twitter? Fill in one full pair: the OAuth 2.0 Client ID and Client Secret (recommended), or the OAuth 1.0a API Key and API Secret (deprecated). X requests fail without one. Not using X/Twitter? Leave these fields empty.',
+			name: 'twitterKeysNotice',
+			type: 'notice',
+			default: '',
+		},
+		{
+			displayName: 'X/Twitter OAuth 2.0 Client ID',
 			name: 'xClientId',
 			type: 'string',
 			default: '',
@@ -72,7 +80,7 @@ export class AyrshareApi implements ICredentialType {
 				'Optional. Your X app\'s OAuth 2.0 Client ID, from Keys &amp; Tokens → OAuth 2.0 keys in the X Developer Console. X/Twitter operations need your own X app keys. Set both fields of a pair or neither: with only one set, every request fails with error 419, not only X ones. Sent as the "X-Twitter-OAuth2-Client-Id" header.',
 		},
 		{
-			displayName: 'X/Twitter Client Secret',
+			displayName: 'X/Twitter OAuth 2.0 Client Secret',
 			name: 'xClientSecret',
 			type: 'string',
 			typeOptions: { password: true },
@@ -81,7 +89,7 @@ export class AyrshareApi implements ICredentialType {
 				'Optional. Your X app\'s OAuth 2.0 Client Secret, shown once when you set up user authentication. Set it with the Client ID. Sent as the "X-Twitter-OAuth2-Client-Secret" header.',
 		},
 		{
-			displayName: 'X/Twitter API Key (Deprecated)',
+			displayName: 'X/Twitter OAuth 1.0a API Key (Deprecated)',
 			name: 'xApiKey',
 			type: 'string',
 			typeOptions: { password: true },
@@ -90,7 +98,7 @@ export class AyrshareApi implements ICredentialType {
 				'Deprecated. For posting, works until March 31, 2027, and only for X apps created before December 1, 2026. Use the Client ID and Client Secret instead. Your X app\'s API Key (Consumer Key), sent as the "X-Twitter-OAuth1-Api-Key" header. Set it with the API Secret or leave both empty: with only one set, every request fails with error 419. If both pairs are set, X accounts still on this pair keep using it and do not move to OAuth 2.0. Clear this pair to move them. Brand → Search Keyword still needs this pair.',
 		},
 		{
-			displayName: 'X/Twitter API Secret (Deprecated)',
+			displayName: 'X/Twitter OAuth 1.0a API Secret (Deprecated)',
 			name: 'xApiSecret',
 			type: 'string',
 			typeOptions: { password: true },
@@ -194,7 +202,7 @@ export class AyrshareApi implements ICredentialType {
 				properties: {
 					value: 403,
 					message:
-						"Ayrshare didn't accept these keys. Check the API Key and, if you filled it in, the Profile Key.",
+						"Ayrshare didn't accept these keys. Check the API Key and, if you filled it in, the Profile Key. If they are correct, check in the Ayrshare dashboard that the account isn't suspended and is on a plan that includes the API.",
 				},
 			},
 			{
@@ -202,7 +210,7 @@ export class AyrshareApi implements ICredentialType {
 				properties: {
 					value: 400,
 					message:
-						"Ayrshare didn't accept these keys. If you use X/Twitter, fill in both fields of a pair (Client ID and Client Secret, or API Key and API Secret), or leave both empty.",
+						"Only half of a pair of X/Twitter keys is filled in. Fill in both the OAuth 2.0 Client ID and Client Secret, or both the OAuth 1.0a API Key and API Secret. If you don't use X/Twitter, clear these fields.",
 				},
 			},
 		],

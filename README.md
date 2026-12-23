@@ -72,10 +72,10 @@ You need an Ayrshare account and API key.
 
 | Credential fields | Header sent | Use |
 |---|---|---|
-| **X/Twitter Client ID**, **X/Twitter Client Secret** | `X-Twitter-OAuth2-Client-Id`, `X-Twitter-OAuth2-Client-Secret` | Your app's OAuth 2.0 Client ID and Client Secret. Use this pair. Apps created on or after December 1, 2026 can only use this one. |
-| **X/Twitter API Key (Deprecated)**, **X/Twitter API Secret (Deprecated)** | `X-Twitter-OAuth1-Api-Key`, `X-Twitter-OAuth1-Api-Secret` | The older OAuth 1.0a API Key (Consumer Key) and API Secret. For posting, works until March 31, 2027, when X turns OAuth 1.0a off, and only for apps created before December 1, 2026. Keyword search still needs it. |
+| **X/Twitter OAuth 2.0 Client ID**, **X/Twitter OAuth 2.0 Client Secret** | `X-Twitter-OAuth2-Client-Id`, `X-Twitter-OAuth2-Client-Secret` | Your app's OAuth 2.0 Client ID and Client Secret. Use this pair. Apps created on or after December 1, 2026 can only use this one. |
+| **X/Twitter OAuth 1.0a API Key (Deprecated)**, **X/Twitter OAuth 1.0a API Secret (Deprecated)** | `X-Twitter-OAuth1-Api-Key`, `X-Twitter-OAuth1-Api-Secret` | The older OAuth 1.0a API Key (Consumer Key) and API Secret. For posting, works until March 31, 2027, when X turns OAuth 1.0a off, and only for apps created before December 1, 2026. Keyword search still needs it. |
 
-Empty fields are never sent. Fill both fields of a pair or neither: with only one set, every request fails with error 419, not only X requests. Leave all four empty if you don't use X.
+Empty fields are never sent. Fill in one full pair to use X: with no pair, X requests fail with error 419. With only half of a pair, every request fails with error 419, not only X requests. If you don't use X, leave all four fields empty.
 
 If both pairs are set, both are sent. X accounts linked with the Client ID and Secret use them, but X accounts still on the API Key pair keep using it and do not move to OAuth 2.0.
 
@@ -136,10 +136,10 @@ A post that publishes immediately takes a moment to appear on the social network
 When a request fails, the node's error shows what the API sent back:
 
 - **Title**: the API's error message. For an invalid API Key or Profile Key, the node says which field to fix instead. When a request fails on several networks, the title is the first network's error and says how many more there are.
-- **Description**: the API's `details`, when it sends them, then the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
+- **Description**: for an error about a key, what to do in n8n. Then the API's `details`, when it sends them, and the Ayrshare error code and the HTTP status on a line of their own. For example, Post → Get Instagram Collaborators on a post that never published shows "Post ID not found…", with the description "The post has not been successfully posted. Current post status: …" and "Ayrshare error code 186, HTTP 404".
 - **One line per network** when a request fails on several networks, such as a post that fails on Instagram and X. Comment → Delete shows the error of each comment it could not delete.
 
-With the node's **Settings → On Error** set to **Continue** or **Continue (using error output)**, n8n outputs a failed item as `{ "error": "..." }` and keeps no description. So the node then puts everything in `error`, one part per line: the API's message, the details, each network's error and the error code.
+With the node's **Settings → On Error** set to **Continue** or **Continue (using error output)**, n8n outputs a failed item as `{ "error": "..." }` and keeps no description. So the node then puts everything in `error`, one part per line: the title, what to do about a key, the details, each network's error and the error code.
 
 Look up a code in [Ayrshare error codes](https://www.ayrshare.com/docs/errors/errors-ayrshare). Common ones:
 
@@ -196,6 +196,6 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
-- **0.1.2**: Post Text is hidden when Random Post Text is on, and errors about keys say which field to fix.
+- **0.1.2**: Post Text is hidden when Random Post Text is on, errors about keys say which field to fix, and the X/Twitter key fields are labeled OAuth 2.0 or OAuth 1.0a.
 - **0.1.1**: WhatsApp reactions, media without text, replies in an X conversation, a linked account for messages, and filters for Message Get Many. 108 operations across 23 resources.
 - **0.1.0**: initial release. 107 operations across 23 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
