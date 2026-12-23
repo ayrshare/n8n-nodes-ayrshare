@@ -16,9 +16,13 @@ import sys
 import warnings
 
 
+# Read files marked as binary too, and for a merge commit only what the merge
+# itself changed, not the text that came from the base branch.
+SHOW = ('show', '--format=', '--no-color', '--no-ext-diff', '--no-textconv', '--text', '--diff-merges=remerge')
+
+
 def git(*args):
-    cmd = ['git', '-c', 'core.quotePath=false', *args]
-    return subprocess.run(cmd, capture_output=True, check=True).stdout.decode('utf-8', 'replace')
+    return subprocess.run(['git', *args], capture_output=True, check=True).stdout.decode('utf-8', 'replace')
 
 
 def added_lines(diff):
@@ -28,7 +32,8 @@ def added_lines(diff):
             in_hunk = False
         elif line.startswith('@@'):
             in_hunk = True
-        elif in_hunk and line.startswith('+'):
+        # Skip lines that are mostly undecodable: they are images, not text.
+        elif in_hunk and line.startswith('+') and line.count('\ufffd') * 10 <= len(line):
             yield line[1:]
 
 
@@ -40,8 +45,9 @@ def pull_request_text(pr):
     for sha in git('rev-list', f"origin/{pr['base']['ref']}..{pr['head']['sha']}").split():
         commit = f'commit {sha[:7]}'
         yield f'{commit}, message', git('show', '-s', '--format=%B', sha)
-        yield f'{commit}, a new file name', git('show', '--format=', '--name-only', '--diff-filter=ACR', sha)
-        for line in added_lines(git('show', '--format=', '--no-color', '--no-ext-diff', sha)):
+        for name in git(*SHOW, '--name-only', '--diff-filter=ACR', '-z', sha).split('\0'):
+            yield f'{commit}, a new file name', name
+        for line in added_lines(git(*SHOW, sha)):
             yield f'{commit}, an added line', line
 
 
