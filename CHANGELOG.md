@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- **Post → Create**: turning on Random Post Text hides Post Text, so you no longer have to fill in text that isn't used
+- **Errors about keys** say which field to fix in n8n, instead of naming the request header. This covers the API Key, the Profile Key and the X app keys, and the test n8n runs when you save the credential
+- **Post → Create** with a Profile Key: a failed post now shows each network's error. Before, the error said only that the API returned HTTP 400
+- **Credential**: the X/Twitter key fields are labeled OAuth 2.0 or OAuth 1.0a, with a note above them that explains which pair to fill in. Saved credentials keep working
+- **Linked Account ID** help text says that it is always needed when multi-account linking is on
+
 ## 0.1.1
 
 - **Message → React** (new): add or remove an emoji reaction on a WhatsApp message

@@ -19,6 +19,10 @@ export const postCreateDescription: INodeProperties[] = [
 		description: 'The text of the post to publish',
 		displayOptions: {
 			show: showOnlyForPostCreate,
+			// the API ignores the text then, so don't ask for it
+			hide: {
+				'/additionalFields.randomPost': [true],
+			},
 		},
 		routing: {
 			send: {
@@ -112,7 +116,7 @@ export const postCreateDescription: INodeProperties[] = [
 				type: 'boolean',
 				default: false,
 				description:
-					'Whether to post random text, for testing. Post Text is ignored when this is on, so any value there works.',
+					'Whether to post random text, for testing. Post Text is hidden when this is on.',
 				routing: {
 					send: {
 						type: 'body',

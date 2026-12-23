@@ -55,7 +55,7 @@ const linkedAccountId = (type: 'body' | 'query'): INodeProperties => ({
 	type: 'string',
 	default: '',
 	description:
-		'Which linked account to use, when the profile has more than one on this network. Get the ID from User → Get, under accounts.',
+		'Which linked account to use. Needed when the profile has more than one on this network, and always when multi-account linking is on for your Ayrshare account. Get the ID from User → Get, under accounts.',
 	routing: {
 		send: {
 			type,

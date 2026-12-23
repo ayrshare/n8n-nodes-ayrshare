@@ -87,6 +87,53 @@ function sentence(value: string): string {
 	return `${result}.`;
 }
 
+// The API names the request header a key goes in. In n8n the key is a field of
+// the Ayrshare credential, so error text names that field.
+const HEADER_FIELDS: ReadonlyArray<readonly [RegExp, string]> = [
+	[/\bX-Twitter-OAuth2-Client-Id\b/gi, 'X/Twitter OAuth 2.0 Client ID'],
+	[/\bX-Twitter-OAuth2-Client-Secret\b/gi, 'X/Twitter OAuth 2.0 Client Secret'],
+	[/\bX-Twitter-OAuth1-Api-Key\b/gi, 'X/Twitter OAuth 1.0a API Key (Deprecated)'],
+	[/\bX-Twitter-OAuth1-Api-Secret\b/gi, 'X/Twitter OAuth 1.0a API Secret (Deprecated)'],
+];
+
+function headersAsFields(value: string): string {
+	let result = value.replace(/\bin the request headers\b/gi, 'in the Ayrshare credential');
+	for (const [header, field] of HEADER_FIELDS) {
+		result = result.replace(header, field).replace(
+			`${field} headers`,
+			`${field} fields of the Ayrshare credential`,
+		);
+	}
+	return result;
+}
+
+const FIX_X_KEYS =
+	"X/Twitter needs one full pair of your own X app keys. In the Ayrshare credential in n8n, fill in the OAuth 2.0 Client ID and Client Secret (recommended), or the OAuth 1.0a API Key and API Secret (deprecated). If you don't use X/Twitter, leave these fields empty.";
+const FIX_X_SEARCH_KEYS =
+	'In n8n, fill in X/Twitter OAuth 1.0a API Key (Deprecated) and X/Twitter OAuth 1.0a API Secret (Deprecated) in the Ayrshare credential.';
+
+/**
+ * What to do in n8n about an error caused by a key, by Ayrshare error code. A
+ * `title` replaces an API message that only makes sense to someone who sets the
+ * headers. The API's own message stays in the error's details.
+ */
+const KEY_ERRORS: Readonly<Record<string, { title?: string; fix: string; hideDetails?: boolean }>> = {
+	'102': {
+		title: "Your Ayrshare API Key isn't valid",
+		fix: 'Open the Ayrshare credential in n8n and paste the API Key from Ayrshare Dashboard → Settings → API Key.',
+		// only the rejected key, which is removed, or a note about the header
+		hideDetails: true,
+	},
+	'144': {
+		title: "The Profile Key isn't valid",
+		fix: 'Check the Profile Key in the Ayrshare credential, or in this node if you set one here. It must belong to the same Ayrshare account as the API Key.',
+	},
+	'419': { fix: FIX_X_KEYS },
+	'421': { fix: FIX_X_KEYS },
+	'423': { fix: FIX_X_KEYS },
+	'431': { title: 'Keyword search needs your own X app keys', fix: FIX_X_SEARCH_KEYS },
+};
+
 /** An error's details: `details`, or `detail`, where the API puts X's own explanation. */
 function detailsOf(error: IDataObject | undefined): string | undefined {
 	return text(error?.details ?? error?.detail);
@@ -111,30 +158,44 @@ function describe(error: IDataObject, prefix?: string): string | undefined {
 /**
  * The errors inside an Ayrshare response, each as one line: the response's own
  * error, the per-platform errors of an `errors` list, and errors keyed by
- * platform or under a list key such as `history`, alone or in a list.
+ * platform or under a list key such as `history`, alone or in a list. Their
+ * error codes are added to `codes`.
  */
-export function collectErrors(body: unknown): string[] {
+export function collectErrors(body: unknown, codes = new Set<string>()): string[] {
 	if (!isObject(body)) return [];
 	// a Set, because the API can send one error both keyed and in `errors`
 	const lines = new Set<string>();
-	const add = (line: string | undefined) => line && lines.add(line);
+	const add = (error: IDataObject, prefix?: string) => {
+		const line = describe(error, prefix);
+		if (line) lines.add(line);
+		const code = text(error.code);
+		if (code) codes.add(code);
+	};
 	const nested = Array.isArray(body.errors) ? body.errors : [];
 	for (const error of nested) {
 		if (!isObject(error)) continue;
-		add(describe(error, text(error.platform) ?? text(error.id)));
+		add(error, text(error.platform) ?? text(error.id));
 	}
 	for (const [key, value] of Object.entries(body)) {
 		if (key === 'errors') continue;
 		// a list keyed by platform, one entry per item, as Comment Delete sends
 		if (Array.isArray(value)) {
-			for (const error of value) if (isApiError(error)) add(describe(error, key));
+			for (const error of value) {
+				if (!isApiError(error)) continue;
+				// a post sent with a Profile Key comes back in a `posts` list, and
+				// each entry lists its own errors
+				const name = key === 'posts' ? undefined : key;
+				add(error, text(error.platform) ?? name);
+				const inner = Array.isArray(error.errors) ? error.errors : [];
+				for (const item of inner) if (isObject(item)) add(item, text(item.platform) ?? name);
+			}
 			continue;
 		}
 		if (!isApiError(value)) continue;
-		add(describe(value, key));
+		add(value, key);
 		// a platform's block can list its own errors
 		const inner = Array.isArray(value.errors) ? value.errors : [];
-		for (const error of inner) if (isObject(error)) add(describe(error, key));
+		for (const error of inner) if (isObject(error)) add(error, key);
 	}
 	return [...lines];
 }
@@ -152,8 +213,10 @@ export function describeApiError(
 	// plain-text body is cut only after its secrets are gone
 	const clean = redactBody(body, secrets);
 	const own = isObject(clean) ? clean : undefined;
-	const nested = collectErrors(clean);
-	let message = text(own?.message);
+	const nestedCodes = new Set<string>();
+	const nested = collectErrors(clean, nestedCodes);
+	const keyError = KEY_ERRORS[text(own?.code) ?? ''];
+	let message = keyError?.title ?? text(own?.message);
 	// with several errors and no message of the response's own, the first error
 	// is the title and the description lists them all
 	let titleIsListed = false;
@@ -171,9 +234,15 @@ export function describeApiError(
 	message ??= fallback;
 
 	const lines: string[] = [];
-	const details = detailsOf(own);
+	if (keyError) lines.push(keyError.fix);
+	const details = keyError?.hideDetails ? undefined : detailsOf(own);
 	if (details && details !== message) lines.push(details);
 	for (const line of nested) if (line !== message) lines.push(line);
+	// what to do about a key that only some of the networks reported, once each
+	for (const nestedCode of nestedCodes) {
+		const fix = KEY_ERRORS[nestedCode]?.fix;
+		if (fix && !lines.includes(fix)) lines.push(fix);
+	}
 	const code = own?.code !== undefined ? `Ayrshare error code ${text(own.code)}, ` : '';
 	lines.push(`${code}HTTP ${statusCode}`);
 
@@ -183,9 +252,9 @@ export function describeApiError(
 	if (message === fallback && summary[summary.length - 1] === `HTTP ${statusCode}`) summary.pop();
 
 	return {
-		message: redactText(message, secrets),
-		description: redactText(lines.join('\n'), secrets),
-		summary: redactText(summary.join('\n'), secrets),
+		message: redactText(headersAsFields(message), secrets),
+		description: redactText(headersAsFields(lines.join('\n')), secrets),
+		summary: redactText(headersAsFields(summary.join('\n')), secrets),
 	};
 }
 
