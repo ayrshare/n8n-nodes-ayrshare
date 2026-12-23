@@ -1,6 +1,6 @@
 # n8n-nodes-ayrshare
 
-This is an n8n community node for [Ayrshare](https://www.ayrshare.com), the Social Media API. It lets you publish, schedule, and manage social media posts across 13+ networks (Facebook, Instagram, LinkedIn, X/Twitter, TikTok, YouTube, Pinterest, Reddit, Threads, Bluesky, Telegram, Google Business Profile, and Snapchat) from your n8n workflows with a single node.
+This is an n8n community node for [Ayrshare](https://www.ayrshare.com), the Social Media API. It lets you publish, schedule, and manage social media posts across 13+ networks (Facebook, Instagram, LinkedIn, X/Twitter, TikTok, YouTube, Pinterest, Reddit, Threads, Bluesky, Telegram, Google Business Profile, and Snapchat) from your n8n workflows with a single node. You can also send and receive direct messages on WhatsApp, Facebook, Instagram, and X/Twitter.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/sustainable-use-license/) workflow automation platform.
 
@@ -14,11 +14,13 @@ This is an n8n community node for [Ayrshare](https://www.ayrshare.com), the Soci
 
 ## Installation
 
-Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
+Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation. The package name is `n8n-nodes-ayrshare`.
+
+n8n has not verified this node yet, so for now you can install it only on **self-hosted n8n**, not on n8n Cloud. On n8n 3.0 or later, set [`N8N_UNVERIFIED_PACKAGES_ENABLED=true`](https://docs.n8n.io/hosting/configuration/environment-variables/nodes/) on your n8n server and restart it first. Without it, the install fails with "Package n8n-nodes-ayrshare is not vetted for installation".
 
 ## Operations
 
-107 operations across 23 resources:
+108 operations across 23 resources:
 
 | Resource | Operations |
 |---|---|
@@ -35,7 +37,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | **Generation** | Alt Text, Post Text, Rewrite, Sentiment, Transcribe Video, Translate (Max Pack) |
 | **Hashtag** | Auto Add (Max Pack), Check Banned, Recommend, Search |
 | **Link** | Create (with UTM parameters), Get Analytics, Update |
-| **Message** | Get Auto Response, Get Many, Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp and X DMs) |
+| **Message** | Get Auto Response, Get Many, React (WhatsApp), Send, Set Auto Response, Update Status (Facebook, Instagram, WhatsApp and X DMs) |
 | **RSS Feed** | Add, Delete, Get Many, Update (RSS, Substack and YouTube feeds) |
 | **Review** | Delete Reply, Get, Get Many, Reply (Facebook Pages / Google Business Profile) |
 | **Validation** | Check Post Length, Check Subreddit, Moderate Content, Validate Post |
@@ -119,6 +121,12 @@ Each User Profile can make 300 API requests every 5 minutes. The node sends one 
 
 For large batches, put a **Loop Over Items** node with a **Wait** node in front of the Ayrshare node. Don't rely on the node's **Retry On Fail** setting for this error: n8n waits at most 5 seconds between tries, which is too short for the limit to reset. See [Ayrshare rate limits](https://www.ayrshare.com/docs/errors/errors-http#429-rate-limit).
 
+### WhatsApp messages
+
+WhatsApp is for direct messages only: you can't publish posts to it. It needs the [Ayrshare Messaging](https://www.ayrshare.com/docs/apis/messages/overview) add-on and a [linked WhatsApp number](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/whatsapp).
+
+WhatsApp only delivers a message within 24 hours of the person's last message to you. Later than that, **Send** can still report success, and the failure arrives through your messages webhook. To start a flow when a message comes in, register a webhook with **Webhook → Register** and the messages action.
+
 ### Reading a post right after publishing
 
 A post that publishes immediately takes a moment to appear on the social network, and video can take minutes to process on Instagram, TikTok and YouTube. Until then, comments, analytics and Get by Social ID can come back empty, and an update or delete can reach the post while it is still publishing. Put a **Wait** node between Post → Create and any step that reads or changes the same post. Scheduled posts aren't affected until their scheduled time.
@@ -188,4 +196,5 @@ operation gets a routing assertion in `tests/node-metadata.test.ts`.
 
 ## Version history
 
+- **0.1.1**: WhatsApp reactions, media without text, replies in an X conversation, a linked account for messages, and filters for Message Get Many. 108 operations across 23 resources.
 - **0.1.0**: initial release. 107 operations across 23 resources (see [Operations](#operations)). Credential: API key, optional Profile Key, optional X/Twitter OAuth 2.0 Client ID and Client Secret, deprecated X/Twitter API Key and Secret (OAuth 1.0a, until March 31, 2027); usable from the HTTP Request node.
