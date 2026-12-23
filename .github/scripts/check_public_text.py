@@ -16,15 +16,35 @@ def gh(path, accept='application/vnd.github+json'):
     return result.stdout.decode('utf-8', 'replace')
 
 
-def added_lines(diff):
-    """Yields (file, text) for each added line, and for each changed file's name."""
-    name = ''
-    for line in diff.splitlines():
-        if line.startswith('+++ '):
-            name = line[6:]
-            yield name, name
-        elif line.startswith('+') and name != 'package-lock.json':
-            yield name, line[1:]
+def added_text(diff):
+    """Yields (file number, text) for each changed file's name and added line.
+
+    Files are numbered in the order the pull request lists them, because a name
+    can itself hold an internal detail and the log is public.
+    """
+    number = 0
+    in_hunk = False
+    for line in diff.split('\n'):
+        if line.startswith('diff --git '):
+            number += 1
+            in_hunk = False
+            yield number, line
+        elif line.startswith('@@'):
+            in_hunk = True
+        elif in_hunk and line.startswith('+'):
+            yield number, line[1:]
+
+
+def commit_messages(base):
+    """Yields (short sha, message) for every commit GitHub lists (250 at most)."""
+    page = 1
+    while True:
+        commits = json.loads(gh(f'{base}/commits?per_page=100&page={page}'))
+        for commit in commits:
+            yield commit['sha'][:7], commit['commit']['message']
+        if len(commits) < 100:
+            return
+        page += 1
 
 
 def collect(event):
@@ -43,10 +63,10 @@ def collect(event):
 
     base = f"repos/{event['repository']['full_name']}/pulls/{pr['number']}"
     yield 'branch name', pr['head']['ref']
-    for commit in json.loads(gh(f'{base}/commits?per_page=100')):
-        yield f"message of commit {commit['sha'][:7]}", commit['commit']['message']
-    for name, text in added_lines(gh(base, 'application/vnd.github.diff')):
-        yield f'file {name}', text
+    for sha, message in commit_messages(base):
+        yield f'message of commit {sha}', message
+    for number, text in added_text(gh(base, 'application/vnd.github.diff')):
+        yield f'changed file {number}', text
 
 
 def main():
