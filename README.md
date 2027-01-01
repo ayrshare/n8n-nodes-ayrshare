@@ -23,6 +23,8 @@ n8n has verified this node, so you can install it from inside n8n, on n8n Cloud 
 
 If Ayrshare doesn't appear, check that the workflow has a trigger and that verified community nodes are turned on. They are on by default. See n8n's [guide to verified community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes).
 
+On a self-hosted n8n older than 1.94.0, [install it from npm](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation) instead: go to **Settings → Community nodes** and enter the package name, `n8n-nodes-ayrshare`.
+
 ## Operations
 
 108 operations across 23 resources:
@@ -84,7 +86,7 @@ Empty fields are never sent. Fill in one full pair to use X. If your X account i
 
 If both pairs are set, both are sent. X accounts linked with the Client ID and Secret use them, but X accounts still on the API Key pair keep using it and do not move to OAuth 2.0.
 
-**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. If you rotate the Client Secret later, put the new one in every Ayrshare credential that uses it, and anywhere else you send it to Ayrshare, as soon as you have it. Your X accounts stay connected, but until a request with the new Client Secret arrives, a scheduled X post may fail. See [Move an Existing X App to OAuth 2.0](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys#move-an-existing-x-app-to-oauth-20).
+**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. If you rotate the Client Secret later, put the new one in every Ayrshare credential that uses it, and anywhere else you send it to Ayrshare, as soon as you have it. Then run one X request, so Ayrshare gets the new secret. Your X accounts stay connected, but until a request with the new Client Secret arrives, a scheduled X post may fail. See [Move an Existing X App to OAuth 2.0](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys#move-an-existing-x-app-to-oauth-20).
 
 **Keyword search:** **Brand → Search Keyword** still needs the API Key pair. After you move to OAuth 2.0, put that pair in a second Ayrshare credential and use it only on that node, so your other requests send just the OAuth 2.0 pair.
 
