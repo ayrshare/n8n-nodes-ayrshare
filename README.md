@@ -14,7 +14,7 @@ This is an n8n community node for [Ayrshare](https://www.ayrshare.com), the Soci
 
 ## Installation
 
-n8n has verified this node, so you can install it from inside n8n, on n8n Cloud or self-hosted. You need n8n 1.94.0 or later. An instance Owner or Admin installs it once for everyone.
+n8n has verified this node, so you can install it from the nodes panel, on n8n Cloud or self-hosted. This needs n8n 1.94.0 or later. An instance Owner or Admin installs it once for everyone.
 
 1. Open a workflow that has a trigger, then click **+** after the trigger. In an empty workflow, add a trigger first, such as **Trigger manually**.
 2. Search for **Ayrshare** and select it.
@@ -99,7 +99,7 @@ If both pairs are set, both are sent. X accounts linked with the Client ID and S
 
 ## Compatibility
 
-Requires n8n version 1.0 or later. Installing it from inside n8n needs 1.94.0 or later. Built and tested against the current n8n API (`n8nNodesApiVersion` 1).
+Requires n8n version 1.0 or later. Installing it from the nodes panel needs 1.94.0 or later. Built and tested against the current n8n API (`n8nNodesApiVersion` 1).
 
 ## Usage
 
