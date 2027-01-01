@@ -14,9 +14,16 @@ This is an n8n community node for [Ayrshare](https://www.ayrshare.com), the Soci
 
 ## Installation
 
-Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation. The package name is `n8n-nodes-ayrshare`.
+n8n has verified this node, so you can install it from the nodes panel, on n8n Cloud or self-hosted. This needs n8n 1.94.0 or later. An instance Owner or Admin installs it once for everyone.
 
-n8n has not verified this node yet, so for now you can install it only on **self-hosted n8n**, not on n8n Cloud. On n8n 3.0 or later, set [`N8N_UNVERIFIED_PACKAGES_ENABLED=true`](https://docs.n8n.io/hosting/configuration/environment-variables/nodes/) on your n8n server and restart it first. Without it, the install fails with "Package n8n-nodes-ayrshare is not vetted for installation".
+1. Open a workflow that has a trigger, then click **+** after the trigger. In an empty workflow, add a trigger first, such as **Trigger manually**.
+2. Search for **Ayrshare** and select it.
+3. Click **Install node**.
+4. Pick an operation, such as **Create a post**, and add your [credential](#credentials).
+
+If Ayrshare doesn't appear, check that the workflow has a trigger and that verified community nodes are turned on. They are on by default. See n8n's [guide to verified community nodes](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes).
+
+On a self-hosted n8n older than 1.94.0, [install it from npm](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation) instead: go to **Settings → Community nodes** and enter the package name, `n8n-nodes-ayrshare`.
 
 ## Operations
 
@@ -51,7 +58,7 @@ n8n has not verified this node yet, so for now you can install it only on **self
 **Ads:** the five Ads resources only read data. None of them boost a post, create a campaign or change an ad, so none of them spend money. Every operation that works on several networks has a **Network** field listing the ones its endpoint supports: Facebook, Instagram, Google Ads, Reddit, Snapchat, TikTok or YouTube. Ad Delegation → Get Many and Google Ads Campaign → Get have no Network field. The Ads API needs a Launch, Business or Enterprise plan. Run **Ad Delegation → Get Many** with a credential that has no Profile Key.
 
 Anything not covered by an operation can be called with the same stored credential via
-n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare*). By default the
+n8n's **HTTP Request** node (choose *Predefined Credential Type → Ayrshare API*). By default the
 credential's **Allowed HTTP Request Domains** is set to `api.ayrshare.com`, so the HTTP Request
 node can't send your API key to another host. Change it in the credential only if you need to.
 
@@ -59,7 +66,7 @@ node can't send your API key to another host. Change it in the credential only i
 
 You need an Ayrshare account and API key.
 
-1. Sign up at [ayrshare.com](https://www.ayrshare.com) (free plan available).
+1. Sign up at [ayrshare.com](https://www.ayrshare.com) (free trial available).
 2. Link at least one social account in the Ayrshare dashboard ([Social Accounts](https://app.ayrshare.com/social-accounts)); the node can only publish to networks you have connected.
 3. Copy your API key from **Dashboard → Settings → API Key**.
 4. In n8n, create an **Ayrshare API** credential and paste the API key.
@@ -79,7 +86,7 @@ Empty fields are never sent. Fill in one full pair to use X. If your X account i
 
 If both pairs are set, both are sent. X accounts linked with the Client ID and Secret use them, but X accounts still on the API Key pair keep using it and do not move to OAuth 2.0.
 
-**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. Don't rotate the Client Secret after you switch: every X account would have to link X again. If you need a new Client Secret, create it before you switch. See [Move an Existing X App to OAuth 2.0](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys#move-an-existing-x-app-to-oauth-20).
+**Moving an existing X app to OAuth 2.0:** add the Client ID and Client Secret to the credential and clear the API Key pair. Ayrshare then moves each X account linked with your app to OAuth 2.0, and your users do not reconnect. Try one X request first. If it fails with error 419 or 556, add the API Key pair back so posting keeps working, and check the Client ID and Secret. If you rotate the Client Secret later, put the new one in every Ayrshare credential that uses it, and anywhere else you send it to Ayrshare, as soon as you have it. Then run one X request, so Ayrshare gets the new secret. Your X accounts stay connected, but until a request with the new Client Secret arrives, a scheduled X post may fail. See [Move an Existing X App to OAuth 2.0](https://www.ayrshare.com/docs/dashboard/connect-social-accounts/x-twitter-byo-keys#move-an-existing-x-app-to-oauth-20).
 
 **Keyword search:** **Brand → Search Keyword** still needs the API Key pair. After you move to OAuth 2.0, put that pair in a second Ayrshare credential and use it only on that node, so your other requests send just the OAuth 2.0 pair.
 
@@ -92,7 +99,7 @@ If both pairs are set, both are sent. X accounts linked with the Client ID and S
 
 ## Compatibility
 
-Requires n8n version 1.0 or later. Built and tested against the current n8n API (`n8nNodesApiVersion` 1).
+Requires n8n version 1.0 or later. Installing it from the nodes panel needs 1.94.0 or later. Built and tested against the current n8n API (`n8nNodesApiVersion` 1).
 
 ## Usage
 
@@ -117,7 +124,7 @@ Turn on **Return All** to get every result. On History → Get by Platform, Mess
 
 ### Rate limits
 
-Each User Profile can make 300 API requests every 5 minutes. The node sends one request per input item (more with **Return All**, one per page) and never retries on its own, so a workflow that feeds it hundreds of items in one run can go over the limit. Over the limit, the API returns HTTP 429 with code 105, and the node stops with that error. Repeatedly going over the limit can get the User Profile suspended.
+Each User Profile can make 300 API requests every 5 minutes. Your account also has a limit per minute, shared by all its profiles. The node sends one request per input item (more with **Return All**, one per page) and never retries on its own, so a workflow that feeds it hundreds of items in one run can go over the limit. Over the limit, the API returns HTTP 429 with code 105, and the node stops with that error. Repeatedly going over the limit can get the User Profile suspended.
 
 For large batches, put a **Loop Over Items** node with a **Wait** node in front of the Ayrshare node. Don't rely on the node's **Retry On Fail** setting for this error: n8n waits at most 5 seconds between tries, which is too short for the limit to reset. See [Ayrshare rate limits](https://www.ayrshare.com/docs/errors/errors-http#429-rate-limit).
 
